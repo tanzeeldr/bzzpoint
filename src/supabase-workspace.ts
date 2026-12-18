@@ -45,6 +45,24 @@ export async function saveWorkspace(session: SupabaseSession, research: Research
   if (!response.ok) await responseError(response, "Could not save your cloud workspace.")
 }
 
+async function removeStoragePath(session: SupabaseSession, path: string) {
+  const { url } = config()
+  const response = await fetch(`${url}/storage/v1/object/temporary-reports`, {
+    method: "DELETE",
+    headers: headers(session, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ prefixes: [path] }),
+  })
+  if (!response.ok) await responseError(response, "The temporary PDF could not be deleted.")
+}
+
+async function deleteLedgerPath(session: SupabaseSession, path: string) {
+  const { url } = config()
+  const response = await fetch(`${url}/rest/v1/temporary_report_uploads?storage_path=eq.${encodeURIComponent(path)}`, {
+    method: "DELETE", headers: headers(session, { Prefer: "return=minimal" }),
+  })
+  if (!response.ok) await responseError(response, "The temporary PDF ledger could not be updated.")
+}
+
 export async function uploadTemporaryReport(session: SupabaseSession, file: File): Promise<void> {
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) throw new Error("Only PDF reports can be uploaded.")
   if (file.size <= 0 || file.size > 50 * 1024 * 1024) throw new Error("PDF files must be smaller than 50 MB.")
@@ -56,20 +74,39 @@ export async function uploadTemporaryReport(session: SupabaseSession, file: File
     body: file,
   })
   if (!response.ok) await responseError(response, "The temporary PDF upload failed.")
+  const ledger = await fetch(`${url}/rest/v1/temporary_report_uploads`, {
+    method: "POST",
+    headers: headers(session, { "Content-Type": "application/json", Prefer: "return=minimal" }),
+    body: JSON.stringify({ user_id: session.user.id, storage_path: path, original_filename: file.name }),
+  })
+  if (!ledger.ok) {
+    await removeStoragePath(session, path).catch(() => undefined)
+    await responseError(ledger, "The upload ledger could not be created.")
+  }
   temporaryPaths.set(file, path)
 }
 
 export async function deleteTemporaryReport(session: SupabaseSession, file: File): Promise<void> {
   const path = temporaryPaths.get(file)
   if (!path) return
-  const { url } = config()
-  const response = await fetch(`${url}/storage/v1/object/temporary-reports`, {
-    method: "DELETE",
-    headers: headers(session, { "Content-Type": "application/json" }),
-    body: JSON.stringify({ prefixes: [path] }),
-  })
-  if (!response.ok) await responseError(response, "The temporary PDF could not be deleted.")
+  await removeStoragePath(session, path)
+  await deleteLedgerPath(session, path)
   temporaryPaths.delete(file)
+}
+
+export async function cleanupExpiredTemporaryReports(session: SupabaseSession): Promise<number> {
+  const { url } = config()
+  const expiry = encodeURIComponent(new Date().toISOString())
+  const response = await fetch(`${url}/rest/v1/temporary_report_uploads?select=storage_path&user_id=eq.${encodeURIComponent(session.user.id)}&deleted_at=is.null&expires_at=lt.${expiry}`, {
+    headers: headers(session),
+  })
+  if (!response.ok) await responseError(response, "Could not check for expired temporary PDFs.")
+  const rows = await response.json() as { storage_path: string }[]
+  for (const row of rows) {
+    await removeStoragePath(session, row.storage_path)
+    await deleteLedgerPath(session, row.storage_path)
+  }
+  return rows.length
 }
 
 export async function uploadAndResume(session: SupabaseSession, files: File[], resume: (files: File[]) => void) {

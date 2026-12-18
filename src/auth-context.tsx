@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import { getSession, signIn, signOut, signUp } from "./supabase-auth"
-import { cleanupTemporaryReports, uploadAndResume } from "./supabase-workspace"
+import { cleanupExpiredTemporaryReports, cleanupTemporaryReports, uploadAndResume } from "./supabase-workspace"
 import type { SupabaseSession } from "./supabase-auth"
 
 type AuthContextValue = {
@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<{ files: File[]; resume: (files: File[]) => void } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  useEffect(() => { getSession().then(setSession).finally(() => setLoading(false)) }, [])
+  useEffect(() => { getSession().then(async active => { setSession(active); if (active) await cleanupExpiredTemporaryReports(active).catch(reason => console.warn("Temporary PDF cleanup deferred:", reason)) }).finally(() => setLoading(false)) }, [])
   const value = useMemo<AuthContextValue>(() => ({
     session, loading,
     requireFiles(files, resume) {
