@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import { getSession, signIn, signOut, signUp } from "./supabase-auth"
+import { cleanupTemporaryReports, uploadAndResume } from "./supabase-workspace"
 import type { SupabaseSession } from "./supabase-auth"
 
 type AuthContextValue = {
@@ -9,6 +10,7 @@ type AuthContextValue = {
   requireFiles: (files: File[], resume: (files: File[]) => void) => void
   closeAuth: () => void
   logout: () => Promise<void>
+  cleanupFiles: (files: File[]) => Promise<void>
 }
 const AuthContext = createContext<AuthContextValue | null>(null)
 
@@ -24,11 +26,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(() => ({
     session, loading,
     requireFiles(files, resume) {
-      if (session) { resume(files); return }
+      if (session) { setPending({ files, resume }); setMode("signin"); setError(""); void uploadAndResume(session, files, resume).then(() => setPending(null)).catch(reason => { setError(reason instanceof Error ? reason.message : "PDF upload failed."); setAuthOpen(true) }); return }
       setPending({ files, resume }); setMode("signup"); setError(""); setAuthOpen(true)
     },
     closeAuth() { setAuthOpen(false); setPending(null); setError("") },
     async logout() { await signOut(); setSession(null) },
+    async cleanupFiles(files) { const active = await getSession(); if (!active) throw new Error("Your session expired before temporary PDF cleanup."); await cleanupTemporaryReports(active, files) },
   }), [session, loading])
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -38,9 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const next = mode === "signup"
         ? await signUp({ fullName: String(data.get("fullName") ?? ""), email: String(data.get("email") ?? ""), password: String(data.get("password") ?? ""), countryCode: String(data.get("countryCode") ?? "") })
         : await signIn(String(data.get("email") ?? ""), String(data.get("password") ?? ""))
-      setSession(next); setAuthOpen(false)
-      if (pending) pending.resume(pending.files)
-      setPending(null)
+      if (pending) await uploadAndResume(next, pending.files, pending.resume)
+      setSession(next); setAuthOpen(false); setPending(null)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to authenticate.")
     } finally { setBusy(false) }

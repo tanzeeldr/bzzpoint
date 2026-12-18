@@ -90,6 +90,8 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
         if(preview){
           await new Promise(resolve=>setTimeout(resolve,160))
           result={...r,stage:4,preview:true,issue:undefined,scale:"Millions",candidates:undefined,figures:previewFigures(company,+r.year)}
+          const previewFile=selectedFiles.get(r.id)
+          if(previewFile){try{await auth.cleanupFiles([previewFile])}catch{result={...r,stage:-1,issue:"The temporary cloud PDF could not be deleted. Reattach the report to retry cleanup."}}}
         }else{
           const file=selectedFiles.get(r.id)
           try{
@@ -99,6 +101,11 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
           }catch{
             state={...state,failed:state.failed+1}
             result={...r,stage:-1,issue:file?"This PDF could not be read. Try an unlocked, text-based copy or enter figures manually.":"Reattach this PDF to retry extraction."}
+          }finally{
+            if(file){
+              try{await auth.cleanupFiles([file])}
+              catch{result={...r,stage:-1,issue:"Extraction finished but the temporary cloud PDF could not be deleted. Reattach the report to retry cleanup."};state={...state,failed:state.failed+1}}
+            }
           }
         }
         if(!alive.current)return
@@ -168,7 +175,7 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
         </div>
       </Section>
     </div>
-    {deleteId&&<Dialog title="Remove report?" close={()=>setDelete("")}><p className="mb-4 text-sm text-muted">This removes the report and its figures from every project linked to the company.</p><button className={primary} onClick={()=>{selectedFiles.delete(deleteId);const remaining=company.reports.filter(r=>r.id!==deleteId);update({...company,reports:remaining},"Report removed");select(remaining[0]?.id??"");setDelete("")}}>Remove report</button></Dialog>}
+    {deleteId&&<Dialog title="Remove report?" close={()=>setDelete("")}><p className="mb-4 text-sm text-muted">This removes the report and its figures from every project linked to the company.</p><button className={primary} onClick={async()=>{const file=selectedFiles.get(deleteId);if(file){try{await auth.cleanupFiles([file])}catch{return}}selectedFiles.delete(deleteId);const remaining=company.reports.filter(r=>r.id!==deleteId);update({...company,reports:remaining},"Report removed");select(remaining[0]?.id??"");setDelete("")}}>Remove report</button></Dialog>}
   </div>
 }
 export const elapsedLabel=(seconds:number)=>seconds<60?`${Math.round(seconds)}s`:`${Math.floor(seconds/60)}m ${Math.round(seconds%60)}s`
