@@ -20,6 +20,7 @@ const stateLabel=(r:Report)=>approved(r)?"Approved":r.id.startsWith("sample-")&&
 const byYear=(a:Report,b:Report)=>Number(b.year)-Number(a.year)
 type Batch = { ids:string[]; completed:number; current:string; preview:boolean; done:number; total:number; failed:number }
 export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{company:Company;update:(company:Company,label?:string)=>void;go:(module:string)=>void;Picker:ComponentType<{onFiles:(files:File[])=>void;compact?:boolean}>;sourceReport?:string;sourcePage?:number}){
+  const auth=useProgressiveAuth()
   const [activeId,setActive]=useState(company.reports.find(r=>r.id===sourceReport)?.id??company.reports.find(r=>!approved(r)&&!r.id.startsWith("sample-"))?.id??company.reports[0]?.id??"")
   const [page,setPage]=useState(sourcePage||1)
   const [selectedMetric,setSelectedMetric]=useState("")
