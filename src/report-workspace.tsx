@@ -5,6 +5,7 @@ import type { Company, Evidence, Report } from "./research-data"
 import { extractReport, prefillFigures } from "./report-extraction"
 import { badge, button, card, Dialog, Empty, Field, Icon, iconTile, input, primary, Section, statusBadge, Tabs } from "./research-ui"
 import { PdfReview } from "./pdf-review"
+import { useProgressiveAuth } from "./auth-context"
 
 const selectedFiles=new Map<string,File>()
 const reviewSeconds=new Map<string,number>()
@@ -61,8 +62,7 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
   }
   function attachSource(file:File){
     if(!active)return
-    selectedFiles.set(active.id,file)
-    refreshFile(value=>value+1)
+    auth.requireFiles([file],files=>{const selected=files[0];if(!selected)return;selectedFiles.set(active.id,selected);refreshFile(value=>value+1)})
   }
   function setFigure(name:string,entry?:Evidence){
     if(!active)return
@@ -160,7 +160,7 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
           <div className="rounded-xl border border-line bg-canvas p-3"><p aria-live="polite" className="text-sm font-semibold">{count} figures entered</p>{conflict&&<p role="alert" className="mt-2 text-sm text-muted">An approved report already covers this year. Remove it first or choose a different year.</p>}{!active.preview&&<label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={attest} onChange={e=>setAttest(e.target.checked)}/> I checked the values, year, units, and reporting basis against the report.</label>}<button className={`${primary} mt-2`} disabled={!yearValid(active.year)||!active.scale||!count||(!attest&&!active.preview)||conflict} onClick={approve}>{nextReview?"Approve & review next":"Approve & unlock analysis"}</button></div>
           </div>
         </div>:reading&&batch.ids.indexOf(active.id)>=batch.completed?<div className="space-y-3"><p className="text-sm font-semibold">{batch.current!==active.id?"Waiting in queue":batch.preview?"Preparing preview figures…":batch.total?`Reading page ${batch.done} of ${batch.total}`:"Opening PDF…"}</p>{batch.current===active.id&&<progress aria-label="Current report progress" max={batch.total||1} value={batch.total?batch.done:undefined} className="w-full accent-brand"/>}</div>:<div className="space-y-3"><p className="text-sm text-muted">Prepare a populated preview, extract figures from the PDF, or enter them manually.</p><div className="flex flex-wrap gap-2">
-          {selectedFiles.has(active.id)?<button disabled={reading} className={primary} onClick={()=>run([active],false)}>{active.stage===-1?"Retry extraction":"Extract figures"}</button>:<label className={`${primary} cursor-pointer focus-within:ring-2 focus-within:ring-brand`}>Reattach PDF<input disabled={reading} type="file" className="sr-only" accept=".pdf,application/pdf" aria-label="Reattach PDF" onChange={e=>{const file=e.target.files?.[0];if(file){selectedFiles.set(active.id,file);amend({...active,name:file.name,stage:0,issue:undefined},"PDF reattached")}}}/></label>}
+          {selectedFiles.has(active.id)?<button disabled={reading} className={primary} onClick={()=>run([active],false)}>{active.stage===-1?"Retry extraction":"Extract figures"}</button>:<label className={`${primary} cursor-pointer focus-within:ring-2 focus-within:ring-brand`}>Reattach PDF<input disabled={reading} type="file" className="sr-only" accept=".pdf,application/pdf" aria-label="Reattach PDF" onChange={e=>{const file=e.target.files?.[0];if(file)auth.requireFiles([file],files=>{const selected=files[0];if(selected){selectedFiles.set(active.id,selected);amend({...active,name:selected.name,stage:0,issue:undefined},"PDF reattached")}});e.target.value=""}}/></label>}
           <button disabled={reading} className={button} onClick={()=>run([active],true)}>Prepare preview</button>
           <button disabled={reading} className={button} onClick={()=>{amend({...active,stage:4,issue:undefined},"Manual review opened");requestAnimationFrame(()=>review.current?.focus())}}>Enter figures manually</button>
         </div></div>}

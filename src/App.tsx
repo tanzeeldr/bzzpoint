@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useProgressiveAuth } from "./auth-context"
 import type { FormEvent, ReactNode } from "react"
 import { analysisYears, approved, capabilities, categories, demo, fmt, id, modules, pilotCompanies, reportingPeriod, thesisFields, workflows } from "./research-data"
 import type { Citation, Company, Note, Project, Report, Research } from "./research-data"
@@ -42,9 +43,10 @@ function Blueprint(){
 }
 
 function FilePicker({onFiles,compact=false}:{onFiles:(files:File[])=>void;compact?:boolean}){
+  const auth=useProgressiveAuth()
   const [drag,setDrag]=useState(false)
   const [error,setError]=useState("")
-  const receive=(files:File[])=>{const pdf=files.filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf"));setError(pdf.length<files.length?"Only PDF reports can be selected.":"");if(pdf.length)onFiles(pdf)}
+  const receive=(files:File[])=>{const pdf=files.filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf"));setError(pdf.length<files.length?"Only PDF reports can be selected.":"");if(pdf.length)auth.requireFiles(pdf,onFiles)}
   return <div>
     <div onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);receive(Array.from(e.dataTransfer.files))}} className={`flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 ${compact?"py-2":"py-5"} ${drag?"border-brand bg-tint":"border-[#baabce] bg-canvas"}`}>
       <span className={iconTile}><Icon name="upload" size={18}/></span><div className="min-w-36 flex-1"><p className="text-sm font-semibold">Drop annual reports here</p><p className="mt-0.5 text-sm text-muted">PDF only · multiple files supported</p></div>
