@@ -55,7 +55,13 @@ create policy "Read own contributor" on public.contributors for select to authen
 using (auth_user_id=(select auth.uid()));
 
 create policy "Read own projects" on public.research_projects for select to authenticated
-using (created_by=(select public.current_contributor_id()) and deleted_at is null);
+using (
+  created_by=(select public.current_contributor_id())
+  and (
+    deleted_at is null
+    or (status='deleted' and recovery_expires_at is not null and recovery_expires_at > now())
+  )
+);
 create policy "Create own projects" on public.research_projects for insert to authenticated
 with check (created_by=(select public.current_contributor_id()));
 create policy "Update own projects" on public.research_projects for update to authenticated
