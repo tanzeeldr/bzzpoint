@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react"
+import { useProgressiveAuth } from "./auth-context"
+import { loadWorkspace, saveWorkspace } from "./supabase-workspace"
 import type { FormEvent, ReactNode } from "react"
 import { analysisYears, approved, capabilities, categories, demo, fmt, id, modules, pilotCompanies, reportingPeriod, thesisFields, workflows } from "./research-data"
 import type { Citation, Company, Note, Project, Report, Research } from "./research-data"
@@ -42,9 +44,10 @@ function Blueprint(){
 }
 
 function FilePicker({onFiles,compact=false}:{onFiles:(files:File[])=>void;compact?:boolean}){
+  const auth=useProgressiveAuth()
   const [drag,setDrag]=useState(false)
   const [error,setError]=useState("")
-  const receive=(files:File[])=>{const pdf=files.filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf"));setError(pdf.length<files.length?"Only PDF reports can be selected.":"");if(pdf.length)onFiles(pdf)}
+  const receive=(files:File[])=>{const pdf=files.filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf"));setError(pdf.length<files.length?"Only PDF reports can be selected.":"");if(pdf.length)auth.requireFiles(pdf,onFiles)}
   return <div>
     <div onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);receive(Array.from(e.dataTransfer.files))}} className={`flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 ${compact?"py-2":"py-5"} ${drag?"border-brand bg-tint":"border-[#baabce] bg-canvas"}`}>
       <span className={iconTile}><Icon name="upload" size={18}/></span><div className="min-w-36 flex-1"><p className="text-sm font-semibold">Drop annual reports here</p><p className="mt-0.5 text-sm text-muted">PDF only · multiple files supported</p></div>
@@ -151,7 +154,9 @@ function Home({research,open,launch,launchPilot,quick}:{research:Research;open:(
 }
 
 export default function App(){
+  const auth=useProgressiveAuth()
   const [research,setResearch]=useState<Research>(readResearch)
+  const [cloudReady,setCloudReady]=useState(false)
   const [route,setRoute]=useState(getRoute)
   const [save,setSave]=useState("Saved on this device")
   const [retry,setRetry]=useState(0)
@@ -166,17 +171,46 @@ export default function App(){
   const module=company?decodeURIComponent(parts[4]??"Overview"):""
   const projectView=parts[2]??"overview"
   const values=projectValues(research.overrides??{})
-  const profile=research.profile??{name:"Researcher",email:"",notifications:false}
+  const metadata=auth.session?.user.user_metadata??{}
+  const accountName=typeof metadata.full_name==="string"?metadata.full_name:""
+  const accountCountry=typeof metadata.country_code==="string"?metadata.country_code:""
+  const profile=research.profile??{name:accountName||"Researcher",email:auth.session?.user.email??"",countryCode:accountCountry,notifications:false}
 
   useEffect(()=>{const sync=()=>{setRoute(getRoute());setMobile(false);window.scrollTo(0,0)};window.addEventListener("hashchange",sync);return()=>window.removeEventListener("hashchange",sync)},[])
   useEffect(()=>{
-    let retryTimer:number|undefined
-    let success=true
-    try{localStorage.setItem(storageKey,JSON.stringify(research))}catch{success=false}
-    const timer=window.setTimeout(()=>{if(success)setSave("Saved on this device");else {setSave("Unable to save. Retrying.");retryTimer=window.setTimeout(()=>setRetry(n=>n+1),2500)}},350)
-    return()=>{clearTimeout(timer);clearTimeout(retryTimer)}
-  },[research,retry])
-  function mutate(updater:(state:Research)=>Research){setSave("Saving on this device…");setResearch(updater)}
+    let active=true
+    setCloudReady(false)
+    if(auth.loading)return
+    if(!auth.session){setCloudReady(true);auth.workspaceLoaded();return}
+    loadWorkspace(auth.session).then(async cloud=>{
+      if(!active)return
+      if(cloud){const savedProfile=cloud.profile;const accountProfile={name:accountName||savedProfile?.name||"Researcher",email:auth.session?.user.email??savedProfile?.email??"",countryCode:accountCountry||savedProfile?.countryCode,notifications:savedProfile?.notifications??false};setResearch({...cloud,profile:accountProfile});if(!savedProfile||savedProfile.name!==accountProfile.name||savedProfile.email!==accountProfile.email||savedProfile.countryCode!==accountProfile.countryCode)await saveWorkspace(auth.session!,{...cloud,profile:accountProfile});localStorage.removeItem(storageKey)}
+      else {
+        const local=readResearch()
+        if(local.projects.length||local.companies.length){setResearch(local);await saveWorkspace(auth.session!,local);localStorage.removeItem(storageKey)}
+        else setResearch({...emptyResearch,profile:{name:accountName||"Researcher",email:auth.session?.user.email??"",countryCode:accountCountry,notifications:false}})
+      }
+      if(active){setCloudReady(true);auth.workspaceLoaded()}
+    }).catch(error=>{
+      if(!active)return
+      setSave(error instanceof Error?error.message:"Unable to load cloud workspace.")
+    })
+    return()=>{active=false}
+  },[auth.loading,auth.session?.access_token])
+  useEffect(()=>{
+    if(!cloudReady)return
+    let timer:number|undefined
+    if(auth.session){
+      setSave("Saving to cloud…")
+      timer=window.setTimeout(()=>{saveWorkspace(auth.session!,research).then(()=>setSave("Saved to your account")).catch(error=>setSave(error instanceof Error?error.message:"Cloud save failed."))},500)
+    }else{
+      let success=true
+      try{localStorage.setItem(storageKey,JSON.stringify(research))}catch{success=false}
+      timer=window.setTimeout(()=>{if(success)setSave("Saved on this device");else {setSave("Unable to save. Retrying.");setRetry(n=>n+1)}},350)
+    }
+    return()=>{if(timer)clearTimeout(timer)}
+  },[research,retry,auth.session?.access_token,cloudReady])
+  function mutate(updater:(state:Research)=>Research){setSave(auth.session?"Saving to cloud…":"Saving on this device…");setResearch(updater)}
   function open(next:string){
     if(recentRoute(next)&&research.resume!==next)mutate(state=>({...state,resume:next}))
     setMobile(false)
@@ -226,20 +260,20 @@ export default function App(){
     setSource(null)
     open(`${companyPath(project.id,citation.companyId,"Documents")}/${citation.reportId}/${citation.page}`)
   }
-  const prototypeTag=<span className={badge}><Icon name="info" size={13}/> Design prototype</span>
+  const prototypeTag=<span className={badge}><Icon name="info" size={13}/> {auth.session?"Cloud workspace":"Preview workspace"}</span>
   const roomy="space-y-5"
   const newButton=<button className={primary} onClick={()=>open("create")}><Icon name="plus" size={17}/> Start New Research</button>
   const activeGlobal=project?(company?"analysis":projectView==="compare"||projectView==="notes"||projectView==="thesis"?projectView:"research"):route
   const sidebar=<><button className="mb-6 flex min-h-11 w-full items-center rounded-lg px-2 text-left hover:bg-[#30243e]" onClick={()=>open("home")} aria-label="BizPoint home"><Brand/></button>
     <nav aria-label="Application navigation" className="flex flex-1 flex-col gap-6">{nav.map(([group,items])=><div key={group}><p className="mb-1.5 px-2.5 text-xs font-semibold tracking-[.13em] text-[#bdb1ce]">{group}</p>{items.map(([path,label,icon])=><button key={path} aria-current={activeGlobal===path?"page":undefined} className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium ${activeGlobal===path?"bg-[#382753] text-white":"text-[#d2c8df] hover:bg-[#2b2338]"}`} onClick={()=>open(project&&["compare","notes","thesis"].includes(path)?`project/${project.id}/${path}`:project&&path==="analysis"&&linked[0]?companyPath(project.id,company?.id??linked[0].id,"Financial Statements"):path)}><Icon name={icon} size={17}/><span className="flex-1">{label}</span>{activeGlobal===path&&<span className="size-1.5 rounded-full bg-[#b695ff]"/>}</button>)}</div>)}</nav>
-    <div className="mt-5 border-t border-[#4a3c59] pt-3"><button onClick={()=>open("profile")} aria-current={route==="profile"?"page":undefined} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-[#d2c8df] hover:bg-[#332642] aria-[current=page]:bg-[#382753]"><Icon name="user" size={17}/> Profile</button><p className="flex items-center gap-2 px-2.5 pt-2 text-sm text-[#d2c8df]"><Icon name="shield" size={15}/> Local workspace</p></div></>
+    <div className="mt-5 border-t border-[#4a3c59] pt-3"><button onClick={()=>open("profile")} aria-current={route==="profile"?"page":undefined} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-[#d2c8df] hover:bg-[#332642] aria-[current=page]:bg-[#382753]"><Icon name="user" size={17}/> Profile</button><p className="flex items-center gap-2 px-2.5 pt-2 text-sm text-[#d2c8df]"><Icon name="shield" size={15}/> {auth.session?"Private cloud workspace":"Preview workspace"}</p></div></>
   let content:ReactNode
   if(route==="home")content=<Home research={research} open={open} launch={launch} launchPilot={launchPilot} quick={(name,description,c,reports)=>createProject({name,description,category:categories[0],tags:""},c,reports)}/>
   else if(route==="create"||project&&projectView==="edit")content=<div className={roomy}><Heading eyebrow="My Research" title={project?"Edit research project":"Create Research Project"} description="Define the scope of your research. You can organize companies and annual reports after creation."/><Section title="Project details"><ProjectForm key={project?.id??"new"} project={project} onSubmit={data=>{if(project){updateProject(project.id,data,"Project details updated");open(`project/${project.id}`)}else createProject(data)}} cancel={()=>open(project?`project/${project.id}`:"home")}/></Section></div>
   else if(route==="research")content=<div className={roomy}><Heading title="My Research" description="Manage your research projects, track progress, and return to your work." actions={newButton}/><Section title="Research projects" action={<button className={button} onClick={launch}>Open illustrative project</button>}><ProjectList items={research.projects} companies={research.companies} open={open} create={()=>open("create")}/></Section></div>
   else if(route==="companies"||route==="analysis")content=<div className={roomy}><Heading title={navLabels[route]} description="Access companies already linked to your research. Financial datasets can be shared across projects." actions={newButton}/><Section title="Company library"><CompanyList companies={research.companies} open={c=>{const p=research.projects.find(p=>p.companies.includes(c.id));if(p)open(companyPath(p.id,c.id,route==="analysis"?"Financial Statements":"Overview"))}}/></Section></div>
   else if(route==="methodologies")content=<div className={roomy}><Heading title="Methodologies" description="Understand what each metric measures, how it is calculated, and when it can be misleading."/><Methodologies/></div>
-  else if(route==="settings"||route==="profile")content=<div className={roomy}><Heading title={navLabels[route]} description="Manage your identity, preferences, and data in this design prototype."/><div className="grid gap-4 xl:grid-cols-2"><Section title="Profile information"><div className="grid gap-3"><Field label="Display name"><input className={input} value={profile.name} onChange={e=>mutate(state=>({...state,profile:{...profile,name:e.target.value}}))}/></Field><Field label="Email"><input className={input} type="email" value={profile.email} onChange={e=>mutate(state=>({...state,profile:{...profile,email:e.target.value}}))} placeholder="Researcher email (optional)"/></Field></div></Section><Section title="Account and security" description="Authentication and account security are simulated. No credentials are required or stored."><button className={button} onClick={()=>open("login")}>Simulate sign out / interruption</button></Section><Section title="Preferences and notifications" description="Display currency is set per company. This preview uses light mode."><label className="flex min-h-11 items-center gap-2 text-sm"><input className="size-5 accent-brand" type="checkbox" checked={profile.notifications} onChange={e=>mutate(state=>({...state,profile:{...profile,notifications:e.target.checked}}))}/> Show verification reminder preference</label><p className="text-sm text-muted">No notifications are sent in the preview.</p></Section><Section title="Data management" description="Research is stored on this device only. Report content is not retained."><button className={button} onClick={()=>setReset(true)}>Clear local prototype data</button></Section></div></div>
+  else if(route==="settings"||route==="profile")content=<div className={roomy}><Heading title={navLabels[route]} description="Manage your account identity, preferences, and research workspace."/><div className="grid gap-4 xl:grid-cols-2"><Section title="Profile information"><div className="grid gap-3"><Field label="Display name"><input className={input} value={profile.name} onChange={e=>mutate(state=>({...state,profile:{...profile,name:e.target.value}}))}/></Field><Field label="Email"><input className={input} type="email" value={profile.email} onChange={e=>mutate(state=>({...state,profile:{...profile,email:e.target.value}}))} placeholder="Researcher email (optional)" readOnly={!!auth.session}/></Field>{auth.session&&<Field label="Country"><input className={input} value={profile.countryCode??""} readOnly/></Field>}</div></Section><Section title="Account and security" description={auth.session?"Your account is secured by Supabase authentication.":"Sign in when you first upload a report to create a private cloud workspace."}><button className={button} onClick={async()=>{if(auth.session){await auth.logout();setResearch(emptyResearch);localStorage.removeItem(storageKey);setCloudReady(true);open("home")}else open("home")}}>{auth.session?"Sign out":"Account required on first PDF upload"}</button></Section><Section title="Preferences and notifications" description="Display currency is set per company. This preview uses light mode."><label className="flex min-h-11 items-center gap-2 text-sm"><input className="size-5 accent-brand" type="checkbox" checked={profile.notifications} onChange={e=>mutate(state=>({...state,profile:{...profile,notifications:e.target.checked}}))}/> Show verification reminder preference</label><p className="text-sm text-muted">No notifications are sent in the preview.</p></Section><Section title="Data management" description={auth.session?"Your research workspace is saved to your private cloud account. Temporary PDF files are removed after processing.":"Research is stored on this device only until you create an account."}><button className={button} onClick={()=>setReset(true)}>Clear local prototype data</button></Section></div></div>
   else if(project){
     const projectBase=`project/${project.id}`
     const reports=linked.flatMap(c=>c.reports)
@@ -281,7 +315,7 @@ export default function App(){
   else if(["compare","notes","thesis"].includes(route))content=<div className={roomy}><Heading title={navLabels[route]} description="Choose a research project to continue in the right context."/><Section title="Choose a project">{research.projects.length?<div className="flex flex-wrap gap-2">{research.projects.map(p=><button key={p.id} className={button} onClick={()=>open(`project/${p.id}/${route}`)}>{p.name}<Icon name="arrow" size={16}/></button>)}</div>:<Empty title="Start with a research project" description="Your comparisons, notes and thesis stay associated with the project you select." action={newButton}/>}</Section></div>
   else content=<Section title="Workspace destination not found"><Empty title="This view is unavailable" description="The project may have been removed from this browser." action={<button className={button} onClick={()=>open("home")}>Return home</button>}/></Section>
 
-  if(route==="login")return <main className="grid min-h-dvh place-items-center bg-canvas p-4 text-ink"><div className={`${card} w-full max-w-lg overflow-hidden`}><div className="bg-navy p-5 text-white"><Brand/></div><div className="space-y-4 p-6"><Heading title="Welcome to BizPoint" description="Preview the research workspace without an account or credentials."/><button className={primary} onClick={()=>open("home")}>Enter research workspace <Icon name="arrow" size={17}/></button>{research.resume&&<button className={`${button} ml-0 sm:ml-2`} onClick={()=>open(research.resume!)}>Resume last activity</button>}<p className="text-sm text-muted">Prototype only · Work is stored in this browser, not an online account.</p></div></div></main>
+  if(route==="login"){open("home");return null}
   return <div className="min-h-dvh bg-canvas text-ink">
     <a href="#main-content" onClick={e=>{e.preventDefault();document.getElementById("main-content")?.focus()}} className="sr-only z-50 rounded-lg bg-white px-4 py-3 font-semibold text-brand focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to main content</a>
     <aside aria-label="Main sidebar" className="fixed inset-y-0 left-0 z-20 hidden w-[226px] flex-col overflow-y-auto border-r border-[#443252] bg-[linear-gradient(170deg,#261a35,#20172d_60%)] px-3.5 py-5 text-white lg:flex">{sidebar}</aside>

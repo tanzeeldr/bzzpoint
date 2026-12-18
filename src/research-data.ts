@@ -7,7 +7,7 @@ export type Note = { id: string; title: string; text: string; tags: string; comp
 export type Citation = { companyId:string; reportId:string; metric:string; page:number; value:number }
 export type Conclusion = { id:string; text:string; citations:Citation[] }
 export type Project = { id: string; name: string; description: string; category: string; tags: string; companies: string[]; notes: Note[]; thesis: Record<string, string>; updated: string; history: History[]; demo?: boolean; pilot?:boolean; conclusions?:Conclusion[] }
-export type Research = { projects: Project[]; companies: Company[]; overrides?: Record<string,number>; resume?: string; profile?: { name: string; email: string; notifications: boolean } }
+export type Research = { projects: Project[]; companies: Company[]; overrides?: Record<string,number>; resume?: string; profile?: { name: string; email: string; countryCode?: string; notifications: boolean } }
 export const id = () => crypto.randomUUID()
 export const categories = ["Industry Analysis", "Comparative Company Research", "Individual Company Research", "Investment Research", "Custom Research"]
 export const stages = ["Document uploaded", "Document processing", "Financial data extraction", "Validation", "Awaiting user verification", "Dataset approved", "Analysis available"]
