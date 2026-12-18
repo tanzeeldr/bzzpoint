@@ -178,7 +178,7 @@ export default function App(){
     let active=true
     setCloudReady(false)
     if(auth.loading)return
-    if(!auth.session){setCloudReady(true);return}
+    if(!auth.session){setCloudReady(true);auth.workspaceLoaded();return}
     loadWorkspace(auth.session).then(async cloud=>{
       if(!active)return
       if(cloud){setResearch(cloud);localStorage.removeItem(storageKey)}
@@ -187,7 +187,7 @@ export default function App(){
         if(local.projects.length||local.companies.length){setResearch(local);await saveWorkspace(auth.session!,local);localStorage.removeItem(storageKey)}
         else setResearch(emptyResearch)
       }
-      if(active)setCloudReady(true)
+      if(active){setCloudReady(true);auth.workspaceLoaded()}
     }).catch(error=>{
       if(!active)return
       setSave(error instanceof Error?error.message:"Unable to load cloud workspace.")

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import { getSession, signIn, signOut, signUp } from "./supabase-auth"
 import { cleanupExpiredTemporaryReports, cleanupTemporaryReports, uploadAndResume } from "./supabase-workspace"
@@ -11,6 +11,7 @@ type AuthContextValue = {
   closeAuth: () => void
   logout: () => Promise<void>
   cleanupFiles: (files: File[]) => Promise<void>
+  workspaceLoaded: () => void
 }
 const AuthContext = createContext<AuthContextValue | null>(null)
 
@@ -22,16 +23,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<{ files: File[]; resume: (files: File[]) => void } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [workspaceReady, setWorkspaceReady] = useState(false)
+  const processingPending = useRef(false)
   useEffect(() => { getSession().then(async active => { setSession(active); if (active) await cleanupExpiredTemporaryReports(active).catch(reason => console.warn("Temporary PDF cleanup deferred:", reason)) }).finally(() => setLoading(false)) }, [])
+  useEffect(() => { if (session && workspaceReady && pending && !processingPending.current) { processingPending.current = true; void uploadAndResume(session, pending.files, pending.resume).then(() => setPending(null)).catch(reason => { setError(reason instanceof Error ? reason.message : "PDF upload failed."); setAuthOpen(true) }).finally(() => { processingPending.current = false }) } }, [session, workspaceReady, pending])
   const value = useMemo<AuthContextValue>(() => ({
     session, loading,
     requireFiles(files, resume) {
-      if (session) { setPending({ files, resume }); setMode("signin"); setError(""); void uploadAndResume(session, files, resume).then(() => setPending(null)).catch(reason => { setError(reason instanceof Error ? reason.message : "PDF upload failed."); setAuthOpen(true) }); return }
+      setPending({ files, resume }); setError(""); if (!session) { setMode("signup"); setAuthOpen(true) }
       setPending({ files, resume }); setMode("signup"); setError(""); setAuthOpen(true)
     },
     closeAuth() { setAuthOpen(false); setPending(null); setError("") },
     async logout() { await signOut(); setSession(null) },
     async cleanupFiles(files) { const active = await getSession(); if (!active) throw new Error("Your session expired before temporary PDF cleanup."); await cleanupTemporaryReports(active, files) },
+    workspaceLoaded() { setWorkspaceReady(true) },
   }), [session, loading])
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -41,8 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const next = mode === "signup"
         ? await signUp({ fullName: String(data.get("fullName") ?? ""), email: String(data.get("email") ?? ""), password: String(data.get("password") ?? ""), countryCode: String(data.get("countryCode") ?? "") })
         : await signIn(String(data.get("email") ?? ""), String(data.get("password") ?? ""))
-      if (pending) await uploadAndResume(next, pending.files, pending.resume)
-      setSession(next); setAuthOpen(false); setPending(null)
+      setWorkspaceReady(false); setSession(next); setAuthOpen(false)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to authenticate.")
     } finally { setBusy(false) }
