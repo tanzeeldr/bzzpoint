@@ -61,9 +61,9 @@ with check (created_by=(select public.current_contributor_id()));
 create policy "Update own projects" on public.research_projects for update to authenticated
 using (created_by=(select public.current_contributor_id()))
 with check (created_by=(select public.current_contributor_id()));
-create policy "Delete own projects" on public.research_projects for delete to authenticated
-using (created_by=(select public.current_contributor_id()));
-
+-- Projects are soft-deleted by updating status, deleted_at and recovery_expires_at.
+-- No authenticated DELETE policy is created; permanent deletion is reserved for
+-- a trusted retention/recovery process after the recovery window.
 create policy "Read own companies" on public.companies for select to authenticated
 using (owner_contributor_id=(select public.current_contributor_id()) and deleted_at is null);
 create policy "Create own companies" on public.companies for insert to authenticated
