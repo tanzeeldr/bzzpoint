@@ -39,3 +39,17 @@
     }
   }
 }
+
+/* Keep the desktop navigation scrollable without displaying a scrollbar. */
+@layer utilities {
+  aside[aria-label="Main sidebar"] {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  aside[aria-label="Main sidebar"]::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
