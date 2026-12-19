@@ -100,3 +100,20 @@ It adds:
 ## Phase 5 exit definition
 
 The Companies report-review workflow now has deterministic governance gates, explicit review acknowledgements, duplicate-period/restatement handling and immutable version snapshots in its current workspace model. Database-side integrity protections are defined but remain pending application and validation in Supabase. Do not describe the normalized server-side governance pipeline as production-integrated until that follow-on work is complete.
+
+
+## Shared company library duplicate prevention
+
+The company creation flow now normalizes the entered company name (lowercase and punctuation/spacing normalization) and checks the shared company library before creating a new record. When a matching name exists, creation is stopped and the user is directed to link the existing company to the current project. This supports the single shared-company-record model and avoids common duplicate records.
+
+**Scope note:** This is a deterministic name-based safeguard, not a definitive legal-entity identity service. It does not yet use registration numbers, exchange tickers, jurisdiction-aware identifiers, aliases or fuzzy matching. Names with non-Latin scripts may not normalize reliably under the current ASCII-oriented implementation. Ambiguous cases still require human review.
+
+## Supabase migration application status
+
+The project owner confirmed that 20261220000100_phase5_data_governance.sql executed successfully in the Supabase SQL Editor on 20 December 2026. The migration is therefore applied in the project database. This confirms successful execution, but does not by itself establish that every database acceptance check (cross-account isolation, immutable-row behavior and approval-gate behavior) has been exercised. Those behavioral checks remain part of the database verification checklist above.
+
+## Phase 5 delivery status update — 20 December 2026
+
+- Company-name duplicate prevention is merged into main (PR #9).
+- The Phase 5 governance migration has been successfully applied by the project owner.
+- Application-level validation and workspace versioning remain distinct from the normalized database governance ledger; the application-to-ledger trusted-server integration is still deferred.
