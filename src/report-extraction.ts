@@ -19,7 +19,7 @@ const aliases:Record<string,string> = {
   "Interest Expense":"interest expense|finance cost|finance costs","Materials":"raw materials consumed|raw material consumed","Energy":"fuel and power|power and fuel|energy costs","Employee Costs":"employee costs|salaries, wages and benefits","Depreciation":"depreciation",
 }
 const patterns=Object.entries(aliases).map(([key,labels])=>[key,new RegExp(`^(?:${labels.split("|").sort((a,b)=>b.length-a.length).join("|")})(?=\\s|:|$)[: ]*`,"i")] as const)
-export function candidatesFromLines(lines:{page:number;text:string}[]){
+export function candidatesFromLines(lines:{page:number;text:string;ocrConfidence?:number}[]){
   const result:Record<string,Evidence[]>={}
   for(const {page,text,ocrConfidence} of lines){
     const row=text.trim().replace(/\s+/g," ").replace(/^[•*]\s*/,"")
