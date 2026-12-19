@@ -85,20 +85,27 @@ create trigger dataset_versions_immutable_guard before update or delete on publi
 for each row execute function public.guard_approved_dataset_version();
 
 create or replace function public.guard_financial_figure_mutation()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql set search_path = '' as $
 declare
-  target_version uuid;
-  target_status public.dataset_status;
+  old_status public.dataset_status;
+  new_status public.dataset_status;
 begin
-  target_version := case when tg_op='DELETE' then old.dataset_version_id else new.dataset_version_id end;
-  select status into target_status from public.dataset_versions where id=target_version;
-  if target_status in ('approved','superseded') then
-    raise exception 'Financial figures in an approved dataset are immutable; create a corrected dataset version' using errcode='55000';
+  if tg_op in ('UPDATE','DELETE') then
+    select status into old_status from public.dataset_versions where id=old.dataset_version_id;
+    if old_status in ('approved','superseded') then
+      raise exception 'Financial figures in an approved dataset are immutable; create a corrected dataset version' using errcode='55000';
+    end if;
   end if;
-  if tg_op='DELETE' then return old; end if;
-  return new;
+  if tg_op in ('INSERT','UPDATE') then
+    select status into new_status from public.dataset_versions where id=new.dataset_version_id;
+    if new_status in ('approved','superseded') then
+      raise exception 'Financial figures in an approved dataset are immutable; create a corrected dataset version' using errcode='55000';
+    end if;
+    return new;
+  end if;
+  return old;
 end;
-$$;
+$;
 
 create trigger financial_figures_immutable_guard before insert or update or delete on public.financial_figures
 for each row execute function public.guard_financial_figure_mutation();
