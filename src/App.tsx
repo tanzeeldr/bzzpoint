@@ -17,11 +17,12 @@ const readResearch=()=>{try{return JSON.parse(localStorage.getItem(storageKey)??
 const companyPath=(project:string,company:string,module="Overview")=>`project/${project}/company/${company}/${encodeURIComponent(module)}`
 const getRoute=()=>location.hash.slice(1)||"home"
 const nav = [
-  ["WORKSPACE", [["home","Home","home"],["research","My Research","folder"],["companies","Companies","building"]]],
-  ["RESEARCH", [["analysis","Financial Analysis","statement"],["compare","Comparative Analysis","compare"],["notes","Research Notes","note"],["thesis","Investment Thesis","target"]]],
+  ["WORKSPACE", [["home","Home","home"],["research","My Research","folder"]]],
+  ["ASSET RESEARCH", [["companies","Companies","building"],["commodities","Commodities","statement"],["digital-assets","Digital Assets","target"],["real-estate","Real Estate","building"]]],
+  ["RESEARCH TOOLS", [["analysis","Financial Analysis","statement"],["compare","Comparative Analysis","compare"],["notes","Research Notes","note"],["thesis","Investment Thesis","target"]]],
   ["RESOURCES", [["methodologies","Methodologies","book"],["settings","Settings","settings"]]],
 ] as const
-const navLabels:Record<string,string>={home:"Research home",research:"My Research",companies:"Companies",analysis:"Financial Analysis",compare:"Comparative Analysis",notes:"Research Notes",thesis:"Investment Thesis",methodologies:"Methodologies",settings:"Settings",profile:"Profile",create:"New research project",login:"Prototype sign-in"}
+const navLabels:Record<string,string>={home:"Research home",research:"My Research",companies:"Companies",commodities:"Commodities", "digital-assets":"Digital Assets","real-estate":"Real Estate",analysis:"Financial Analysis",compare:"Comparative Analysis",notes:"Research Notes",thesis:"Investment Thesis",methodologies:"Methodologies",settings:"Settings",profile:"Profile",create:"New research project",login:"Prototype sign-in"}
 const reportInput="application/pdf,.pdf"
 const recentRoute=(route:string)=>route.startsWith("project/")&&!route.includes("/add")&&!route.includes("/edit")
 
@@ -153,6 +154,26 @@ function Home({research,open,launch,launchPilot,quick}:{research:Research;open:(
   </div>
 }
 
+function ComingSoon({title,description,focus}:{title:string;description:string;focus:string[]}) {
+  return <div className="space-y-5">
+    <section className="relative overflow-hidden rounded-2xl border border-[#4b3a60] bg-[linear-gradient(120deg,#261a35,#38264f)] p-6 text-white sm:p-8">
+      <div className="relative z-10 max-w-2xl">
+        <span className="inline-flex rounded-full border border-[#9d86bd]/50 bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-[#e2d5f5]">COMING SOON</span>
+        <h1 className="mt-4 text-3xl font-semibold tracking-tight">{title} Research</h1>
+        <p className="mt-3 max-w-xl text-sm leading-6 text-[#e2d9ec]">{description}</p>
+        <p className="mt-5 text-xs font-semibold uppercase tracking-[.14em] text-[#c8b7df]">Planned research capabilities</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">{focus.map(item=><li key={item} className="flex items-start gap-2 text-sm text-[#f4effa]"><Icon name="check" size={16}/>{item}</li>)}</ul>
+      </div>
+      <div aria-hidden="true" className="pointer-events-none absolute -right-16 -bottom-28 size-80 rounded-full border border-white/10"/><div aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-16 size-56 rounded-full border border-white/10"/>
+    </section>
+    <section className={card+" p-5 sm:p-6"}>
+      <p className="text-sm font-semibold">This research module is not active yet.</p>
+      <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">BizPoint is currently focused on completing its Companies research experience. This module will be developed independently, with its own data model, validation rules, research methodology and analytical tools.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2"><span className={badge}>Planned module</span><span className="text-xs text-muted">No investment data or analysis is available here yet.</span></div>
+    </section>
+  </div>
+}
+
 export default function App(){
   const auth=useProgressiveAuth()
   const [research,setResearch]=useState<Research>(readResearch)
@@ -272,6 +293,9 @@ export default function App(){
   else if(route==="create"||project&&projectView==="edit")content=<div className={roomy}><Heading eyebrow="My Research" title={project?"Edit research project":"Create Research Project"} description="Define the scope of your research. You can organize companies and annual reports after creation."/><Section title="Project details"><ProjectForm key={project?.id??"new"} project={project} onSubmit={data=>{if(project){updateProject(project.id,data,"Project details updated");open(`project/${project.id}`)}else createProject(data)}} cancel={()=>open(project?`project/${project.id}`:"home")}/></Section></div>
   else if(route==="research")content=<div className={roomy}><Heading title="My Research" description="Manage your research projects, track progress, and return to your work." actions={newButton}/><Section title="Research projects" action={<button className={button} onClick={launch}>Open illustrative project</button>}><ProjectList items={research.projects} companies={research.companies} open={open} create={()=>open("create")}/></Section></div>
   else if(route==="companies"||route==="analysis")content=<div className={roomy}><Heading title={navLabels[route]} description="Access companies already linked to your research. Financial datasets can be shared across projects." actions={newButton}/><Section title="Company library"><CompanyList companies={research.companies} open={c=>{const p=research.projects.find(p=>p.companies.includes(c.id));if(p)open(companyPath(p.id,c.id,route==="analysis"?"Financial Statements":"Overview"))}}/></Section></div>
+  else if(route==="commodities")content=<div className={roomy}><ComingSoon title="Commodities" description="Independent research into physical commodity markets, their price formation and the fundamental forces behind supply, demand and inventory cycles." focus={["Supply and demand balances","Production, consumption and trade flows","Inventory levels and stock changes","Futures curves, seasonality and price drivers","Cost curves and geopolitical risk"]}/></div>
+  else if(route==="digital-assets")content=<div className={roomy}><ComingSoon title="Digital Assets" description="A dedicated research environment for cryptoassets, tokens and blockchain networks, grounded in protocol fundamentals and transparent on-chain evidence." focus={["Token supply, emissions and tokenomics","On-chain activity and network adoption","Protocol revenue and fee economics","Liquidity, ownership and concentration","Governance, security and regulatory risks"]}/></div>
+  else if(route==="real-estate")content=<div className={roomy}><ComingSoon title="Real Estate" description="Property and real-estate investment research built around asset-level cash flows, local market evidence, financing and comparable transactions." focus={["Property profiles and location fundamentals","Rental income, occupancy and vacancy","Net operating income and capitalization rates","Comparable sales and valuation","Financing, leverage and cash-flow risks"]}/></div>
   else if(route==="methodologies")content=<div className={roomy}><Heading title="Methodologies" description="Understand what each metric measures, how it is calculated, and when it can be misleading."/><Methodologies/></div>
   else if(route==="settings"||route==="profile")content=<div className={roomy}><Heading title={navLabels[route]} description="Manage your account identity, preferences, and research workspace."/><div className="grid gap-4 xl:grid-cols-2"><Section title="Profile information"><div className="grid gap-3"><Field label="Display name"><input className={input} value={profile.name} onChange={e=>mutate(state=>({...state,profile:{...profile,name:e.target.value}}))}/></Field><Field label="Email"><input className={input} type="email" value={profile.email} onChange={e=>mutate(state=>({...state,profile:{...profile,email:e.target.value}}))} placeholder="Researcher email (optional)" readOnly={!!auth.session}/></Field>{auth.session&&<Field label="Country"><input className={input} value={profile.countryCode??""} readOnly/></Field>}</div></Section><Section title="Account and security" description={auth.session?"Your account is secured by Supabase authentication.":"Sign in when you first upload a report to create a private cloud workspace."}><button className={button} onClick={async()=>{if(auth.session){await auth.logout();setResearch(emptyResearch);localStorage.removeItem(storageKey);setCloudReady(true);open("home")}else open("home")}}>{auth.session?"Sign out":"Account required on first PDF upload"}</button></Section><Section title="Preferences and notifications" description="Display currency is set per company. This preview uses light mode."><label className="flex min-h-11 items-center gap-2 text-sm"><input className="size-5 accent-brand" type="checkbox" checked={profile.notifications} onChange={e=>mutate(state=>({...state,profile:{...profile,notifications:e.target.checked}}))}/> Show verification reminder preference</label><p className="text-sm text-muted">No notifications are sent in the preview.</p></Section><Section title="Data management" description={auth.session?"Your research workspace is saved to your private cloud account. Temporary PDF files are removed after processing.":"Research is stored on this device only until you create an account."}><button className={button} onClick={()=>setReset(true)}>Clear local prototype data</button></Section></div></div>
   else if(project){
