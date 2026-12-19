@@ -74,9 +74,55 @@ export function calculateCagr(first?: number, last?: number, periods = 0) {
   return Number.isFinite(value) ? { status: "calculated" as const, value } : { status: "invalid_inputs" as const }
 }
 
-export function comparisonCompatibility(companies: { currency: string; basis: string; example?: number }[]) {
-  const currencies = new Set(companies.map(company => company.currency))
-  const bases = new Set(companies.map(company => company.basis))
+export type AverageBalanceResult = {
+  status: "calculated" | "missing_inputs" | "invalid_inputs" | "zero_denominator" | "unusual_base"
+  value?: number
+  averageBalance?: number
+  openingBalance?: number
+  closingBalance?: number
+  explanation: string
+}
+
+/** Return on an average balance: numerator ÷ ((opening + closing) / 2) × 100. */
+export function calculateReturnOnAverageBalance(
+  numerator?: number,
+  openingBalance?: number,
+  closingBalance?: number,
+): AverageBalanceResult {
+  if ([numerator, openingBalance, closingBalance].some(value => value === undefined)) {
+    return { status: "missing_inputs", explanation: "Opening and closing balances plus the numerator are required. Closing-balance substitution is intentionally not performed." }
+  }
+  if (![numerator, openingBalance, closingBalance].every(value => Number.isFinite(value))) {
+    return { status: "invalid_inputs", explanation: "All inputs must be finite numbers." }
+  }
+  const averageBalance = (openingBalance! + closingBalance!) / 2
+  if (!Number.isFinite(averageBalance)) return { status: "invalid_inputs", explanation: "The average balance is not finite." }
+  if (averageBalance === 0) return { status: "zero_denominator", averageBalance, openingBalance, closingBalance, explanation: "Average balance is zero; the return ratio is undefined." }
+  const value = numerator! / averageBalance * 100
+  if (!Number.isFinite(value)) return { status: "invalid_inputs", averageBalance, openingBalance, closingBalance, explanation: "The supplied values do not produce a finite return." }
+  return {
+    status: averageBalance < 0 ? "unusual_base" : "calculated",
+    value,
+    averageBalance,
+    openingBalance,
+    closingBalance,
+    explanation: averageBalance < 0
+      ? "Calculated on a negative average balance. Interpret cautiously."
+      : "Calculated using the average of opening and closing balances.",
+  }
+}
+
+/** Compare only observations that share a period end, currency and accounting basis. */
+export function comparisonCompatibility(companies: { currency: string; basis: string; period?: string; example?: number }[]) {
+  const currencies = new Set(companies.map(company => company.currency.trim().toUpperCase()))
+  const bases = new Set(companies.map(company => company.basis.trim().toLowerCase()))
+  const periods = new Set(companies.map(company => company.period ?? "unspecified"))
   const previewMixed = companies.some(company => company.example !== undefined) && companies.some(company => company.example === undefined)
-  return { comparable: currencies.size <= 1 && bases.size <= 1 && !previewMixed, mixedCurrency: currencies.size > 1, mixedBasis: bases.size > 1, mixedPreview: previewMixed }
+  return {
+    comparable: currencies.size <= 1 && bases.size <= 1 && periods.size <= 1 && !previewMixed,
+    mixedCurrency: currencies.size > 1,
+    mixedBasis: bases.size > 1,
+    mixedPeriod: periods.size > 1,
+    mixedPreview: previewMixed,
+  }
 }
