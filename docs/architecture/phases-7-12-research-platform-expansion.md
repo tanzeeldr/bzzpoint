@@ -29,3 +29,16 @@ After the earlier Phase 2, Phase 3, Phase 4, Phase 5 and Phase 6 migrations, app
 - 20261220000400_research_platform_expansion.sql
 
 The Supabase project must also deploy calculate-financials and openfigi-mapping. The repository CI type-checks both Edge Functions. This code change does not apply SQL to the user Supabase project or deploy Edge Functions by itself.
+
+
+## Phase 12 — user-initiated research exports (first increment)
+
+The project overview now offers CSV and JSON exports without requiring a paid provider or background worker.
+
+- CSV exports one row per verified financial figure and includes project, company, symbol, sector, exchange, currency, accounting basis, report, period, metric, value, source page and excerpt.
+- JSON exports the project research context (notes, thesis and conclusions) plus linked company metadata and verified report datasets with evidence.
+- Draft, unapproved and illustrative preview reports are excluded from both formats.
+- CSV text cells are quoted and escaped; formula-like text is prefixed to reduce spreadsheet formula injection risk. Numeric financial values remain numeric.
+- Exports retain each company's original currency and accounting basis. No currency conversion, fiscal normalization or inferred data is applied.
+
+**Boundary:** This is a browser-generated, user-initiated export. The database export-job table, background workers, signed download URLs, XLSX/PDF generation, export audit trail and expiry cleanup remain outstanding. The UI must not imply those server-side services are active.
