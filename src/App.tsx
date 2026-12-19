@@ -10,6 +10,7 @@ import { Documents, newReports, yearValid } from "./report-workspace"
 import { Conclusions, PilotProgress } from "./pilot-workspace"
 import { lookupOpenFigi, type OpenFigiMatch } from "./openfigi"
 import { downloadProjectExport } from "./research-export"
+import { restoreNoteRevision, saveNoteRevision } from "./note-revisions"
 
 const storageKey="bizpoint-research-preview-v1"
 const emptyResearch:Research={projects:[],companies:[]}
@@ -117,18 +118,32 @@ function CompanyForm({available,company,submit,attach}:{available:Company[];comp
 }
 
 function Notes({project,companies,company,onChange}:{project:Project;companies:Company[];company?:Company;onChange:(notes:Note[],label?:string)=>void}){
-  const [selected,setSelected]=useState(""),[query,setQuery]=useState("")
+  const [selected,setSelected]=useState(""),[query,setQuery]=useState(""),[revisionMessage,setRevisionMessage]=useState("")
   const note=project.notes.find(n=>n.id===selected)
-  const list=project.notes.filter(n=>(!company||n.company===company.id)&&`${n.title} ${n.text} ${n.tags}`.toLowerCase().includes(query.toLowerCase()))
+  const list=project.notes.filter(n=>(!company||n.company===company.id)&&(n.title+" "+n.text+" "+n.tags).toLowerCase().includes(query.toLowerCase()))
   const related=companies.find(c=>c.id===note?.company)
-  function edit(patch:Partial<Note>){onChange(project.notes.map(n=>n.id===selected?{...n,...patch}:n))}
-  return <Section title="Research Notes" description="Private to this research project in the prototype." action={<button className={primary} onClick={()=>{const fresh:Note={id:id(),title:"Untitled note",text:"",tags:"",company:company?.id??"",metric:"",document:""};onChange([...project.notes,fresh],"Note created");setSelected(fresh.id);setQuery("")}}><Icon name="plus" size={17}/> New note</button>}>
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"><aside className="rounded-xl border border-line bg-canvas p-3"><Field label="Search notes"><input className={input} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search title, text, tags"/></Field><p className="mt-3 text-sm text-muted">{list.length?`${list.length} ${list.length===1?"note":"notes"}`:query?"No matching notes.":"No notes yet."}</p><ul className="mt-2 space-y-1">{list.map(n=><li key={n.id}><button aria-pressed={selected===n.id} className={`flex min-h-11 w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-sm ${selected===n.id?"border-[#bca7e0] bg-tint":"border-line bg-white hover:bg-tint"}`} onClick={()=>setSelected(n.id)}><Icon name="note" size={16}/><span className="min-w-0"><span className="block break-words font-semibold">{n.title||"Untitled note"}</span>{n.tags&&<span className="break-words text-muted">{n.tags}</span>}</span></button></li>)}</ul></aside>
-      {note?<div className="grid gap-3"><Field label="Title"><input className={input} value={note.title} onChange={e=>edit({title:e.target.value})}/></Field><Field label="Research note"><textarea className={input} rows={6} value={note.text} onChange={e=>edit({text:e.target.value})} placeholder="Record your findings and evidence…"/></Field><div className="grid gap-3 sm:grid-cols-2"><Field label="Company"><select className={input} value={note.company} onChange={e=>edit({company:e.target.value,document:""})}><option value="">Project-wide</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field><Field label="Financial metric"><input className={input} value={note.metric} onChange={e=>edit({metric:e.target.value})} placeholder="e.g. Gross Profit Margin"/></Field><Field label="Document"><select className={input} value={note.document} onChange={e=>edit({document:e.target.value})}><option value="">No document</option>{related?.reports.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field><Field label="Tags"><input className={input} value={note.tags} onChange={e=>edit({tags:e.target.value})} placeholder="Quality, FY2025"/></Field></div></div>:<Empty icon="note" title="Select or create a note" description="Capture findings, link supporting evidence, and keep project context together."/>}
+  function edit(patch:Partial<Note>){setRevisionMessage("");onChange(project.notes.map(n=>n.id===selected?{...n,...patch}:n))}
+  function saveRevision(){
+    if(!note)return
+    const next=saveNoteRevision(note,new Date().toISOString(),id())
+    if(next===note){setRevisionMessage("No new changes to save.");return}
+    onChange(project.notes.map(n=>n.id===selected?next:n),"Note revision saved")
+    setRevisionMessage("Revision saved.")
+  }
+  function restoreRevision(revision:NonNullable<Note["revisions"]>[number]){
+    if(!note)return
+    const next=restoreNoteRevision(note,revision,new Date().toISOString(),id())
+    onChange(project.notes.map(n=>n.id===selected?next:n),"Note revision restored")
+    setRevisionMessage("Previous content restored as a new version.")
+  }
+  return <Section title="Research Notes" description="Private to this research project in the workspace. Save named revisions before major edits." action={<button className={primary} onClick={()=>{const fresh:Note={id:id(),title:"Untitled note",text:"",tags:"",company:company?.id??"",metric:"",document:""};onChange([...project.notes,fresh],"Note created");setSelected(fresh.id);setQuery("");setRevisionMessage("")}}><Icon name="plus" size={17}/> New note</button>}>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"><aside className="rounded-xl border border-line bg-canvas p-3"><Field label="Search notes"><input className={input} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search title, text, tags"/></Field><p className="mt-3 text-sm text-muted">{list.length?list.length+" "+(list.length===1?"note":"notes"):query?"No matching notes.":"No notes yet."}</p><ul className="mt-2 space-y-1">{list.map(n=><li key={n.id}><button aria-pressed={selected===n.id} className={selected===n.id?"flex min-h-11 w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-sm border-[#bca7e0] bg-tint":"flex min-h-11 w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-sm border-line bg-white hover:bg-tint"} onClick={()=>{setSelected(n.id);setRevisionMessage("")}}><Icon name="note" size={16}/><span className="min-w-0"><span className="block break-words font-semibold">{n.title||"Untitled note"}</span>{n.tags&&<span className="break-words text-muted">{n.tags}</span>}</span></button></li>)}</ul></aside>
+      {note?<div className="grid gap-3"><Field label="Title"><input className={input} value={note.title} onChange={e=>edit({title:e.target.value})}/></Field><Field label="Research note"><textarea className={input} rows={6} value={note.text} onChange={e=>edit({text:e.target.value})} placeholder="Record your findings and evidence…"/></Field><div className="grid gap-3 sm:grid-cols-2"><Field label="Company"><select className={input} value={note.company} onChange={e=>edit({company:e.target.value,document:""})}><option value="">Project-wide</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field><Field label="Financial metric"><input className={input} value={note.metric} onChange={e=>edit({metric:e.target.value})} placeholder="e.g. Gross Profit Margin"/></Field><Field label="Document"><select className={input} value={note.document} onChange={e=>edit({document:e.target.value})}><option value="">No document</option>{related?.reports.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field><Field label="Tags"><input className={input} value={note.tags} onChange={e=>edit({tags:e.target.value})} placeholder="Quality, FY2025"/></Field></div>
+        <section aria-label="Note revision history" className="rounded-xl border border-line bg-canvas p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Revision history</h3><p className="text-xs text-muted">{note.revisions?.length??0} saved revisions · manual snapshots</p></div><button className={button} onClick={saveRevision}>Save revision</button></div>{revisionMessage&&<p role="status" className="mt-2 text-sm text-muted">{revisionMessage}</p>}{note.revisions?.length?<ol className="mt-3 space-y-2">{[...note.revisions].reverse().map(revision=><li key={revision.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2"><div className="min-w-0"><p className="text-sm font-medium">{revision.title||"Untitled note"}</p><p className="text-xs text-muted">{new Date(revision.createdAt).toLocaleString()}</p><p className="mt-1 line-clamp-2 break-words text-xs text-muted">{revision.text||"Empty note content"}</p></div><button className={button} onClick={()=>restoreRevision(revision)}>Restore</button></li>)}</ol>:<p className="mt-3 text-sm text-muted">No saved revisions yet. Save a snapshot before a significant edit.</p>}</section>
+      </div>:<Empty icon="note" title="Select or create a note" description="Capture findings, link supporting evidence, and keep project context together."/>}
     </div>
   </Section>
 }
-
 function Thesis({project,onChange}:{project:Project;onChange:(thesis:Project["thesis"])=>void}){
   const [active,setActive]=useState(thesisFields[0])
   const drafted=thesisFields.filter(f=>project.thesis[f]?.trim()).length
