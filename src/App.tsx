@@ -345,7 +345,8 @@ export default function App(){
     const openCompany=(c:Company)=>open(companyPath(project.id,c.id))
     const addButton=<button className={primary} onClick={()=>open(`${projectBase}/add`)}><Icon name="plus" size={17}/> Add Company</button>
     let body:ReactNode
-    if(projectView==="add")body=<Section title="Company information" description="Add a new dataset or link a company already in your library."><CompanyForm available={research.companies.filter(c=>!project.companies.includes(c.id))} submit={addCompany} attach={key=>{updateProject(project.id,{companies:[...project.companies,key]},"Existing company linked");open(companyPath(project.id,key,"Documents"))}}/></Section>
+    if(projectView==="report")body=<ResearchPrintReport project={project} companies={linked}/>
+    else if(projectView==="add")body=<Section title="Company information" description="Add a new dataset or link a company already in your library."><CompanyForm available={research.companies.filter(c=>!project.companies.includes(c.id))} submit={addCompany} attach={key=>{updateProject(project.id,{companies:[...project.companies,key]},"Existing company linked");open(companyPath(project.id,key,"Documents"))}}/></Section>
     else if(company){
       const reportCount=company.reports.length, pending=company.reports.filter(r=>r.stage<5).length
       const p={company,values,source:setSource}
