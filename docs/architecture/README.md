@@ -58,3 +58,8 @@ This document set translates the approved product decisions into an implementabl
 - **Financial figure:** a normalized metric value within a dataset version.
 - **Evidence:** retained page text and excerpt metadata that supports a candidate or figure.
 - **Capability token:** a high-entropy secret granting a narrow action, such as editing or recovering a project. It is not a verified user identity.
+
+
+## Approved multi-asset direction
+
+BizPoint's long-term product scope is a multi-asset investment research platform. Companies is the only active asset module for the current development focus. Commodities, Digital Assets and Real Estate are visible as Coming Soon modules, but their research engines and domain schemas are not part of the current implementation. See [Multi-asset product scope](./multi-asset-product-scope.md).
