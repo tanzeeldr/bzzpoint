@@ -74,9 +74,107 @@ export function calculateCagr(first?: number, last?: number, periods = 0) {
   return Number.isFinite(value) ? { status: "calculated" as const, value } : { status: "invalid_inputs" as const }
 }
 
-export function comparisonCompatibility(companies: { currency: string; basis: string; example?: number }[]) {
-  const currencies = new Set(companies.map(company => company.currency))
-  const bases = new Set(companies.map(company => company.basis))
+export type AverageBalanceResult = {
+  status: "calculated" | "missing_inputs" | "invalid_inputs" | "zero_denominator" | "unusual_base"
+  value?: number
+  averageBalance?: number
+  openingBalance?: number
+  closingBalance?: number
+  explanation: string
+}
+
+/** Return on an average balance: numerator ÷ ((opening + closing) / 2) × 100. */
+export function calculateReturnOnAverageBalance(
+  numerator?: number,
+  openingBalance?: number,
+  closingBalance?: number,
+): AverageBalanceResult {
+  if ([numerator, openingBalance, closingBalance].some(value => value === undefined)) {
+    return { status: "missing_inputs", explanation: "Opening and closing balances plus the numerator are required. Closing-balance substitution is intentionally not performed." }
+  }
+  if (![numerator, openingBalance, closingBalance].every(value => Number.isFinite(value))) {
+    return { status: "invalid_inputs", explanation: "All inputs must be finite numbers." }
+  }
+  const averageBalance = (openingBalance! + closingBalance!) / 2
+  if (!Number.isFinite(averageBalance)) return { status: "invalid_inputs", explanation: "The average balance is not finite." }
+  if (averageBalance === 0) return { status: "zero_denominator", averageBalance, openingBalance, closingBalance, explanation: "Average balance is zero; the return ratio is undefined." }
+  const value = numerator! / averageBalance * 100
+  if (!Number.isFinite(value)) return { status: "invalid_inputs", averageBalance, openingBalance, closingBalance, explanation: "The supplied values do not produce a finite return." }
+  return {
+    status: averageBalance < 0 ? "unusual_base" : "calculated",
+    value,
+    averageBalance,
+    openingBalance,
+    closingBalance,
+    explanation: averageBalance < 0
+      ? "Calculated on a negative average balance. Interpret cautiously."
+      : "Calculated using the average of opening and closing balances.",
+  }
+}
+
+/** Compare only observations that share a period end, currency and accounting basis. */
+export function comparisonCompatibility(companies: { currency: string; basis: string; period?: string; example?: number }[]) {
+  const currencies = new Set(companies.map(company => company.currency.trim().toUpperCase()))
+  const bases = new Set(companies.map(company => company.basis.trim().toLowerCase()))
+  const periods = new Set(companies.map(company => company.period ?? "unspecified"))
   const previewMixed = companies.some(company => company.example !== undefined) && companies.some(company => company.example === undefined)
-  return { comparable: currencies.size <= 1 && bases.size <= 1 && !previewMixed, mixedCurrency: currencies.size > 1, mixedBasis: bases.size > 1, mixedPreview: previewMixed }
+  return {
+    comparable: currencies.size <= 1 && bases.size <= 1 && periods.size <= 1 && !previewMixed,
+    mixedCurrency: currencies.size > 1,
+    mixedBasis: bases.size > 1,
+    mixedPeriod: periods.size > 1,
+    mixedPreview: previewMixed,
+  }
+}
+
+export const canonicalFinancialAliases: Record<string, string[]> = {
+  "Revenue": ["revenue", "net sales", "sales revenue", "turnover", "total income from operations"],
+  "Cost of Sales": ["cost of sales", "cost of goods sold", "cost of revenue", "direct costs"],
+  "Gross Profit": ["gross profit", "gross income"],
+  "Operating Profit": ["operating profit", "operating income", "profit from operations", "ebit"],
+  "Net Profit": ["net profit", "profit after tax", "profit for the year", "net income", "profit attributable to owners"],
+  "Cash": ["cash", "cash and cash equivalents", "cash equivalents"],
+  "Receivables": ["trade receivables", "trade and other receivables", "accounts receivable", "receivables"],
+  "Inventory": ["inventory", "inventories", "stock"],
+  "Current Assets": ["current assets", "total current assets"],
+  "Total Assets": ["total assets", "assets total"],
+  "Current Liabilities": ["current liabilities", "total current liabilities"],
+  "Total Liabilities": ["total liabilities", "liabilities total"],
+  "Debt": ["borrowings", "total borrowings", "interest-bearing debt", "financial debt", "loans and borrowings"],
+  "Equity": ["total equity", "shareholders equity", "shareholders' equity", "total shareholders funds", "equity attributable to owners"],
+  "Operating Cash Flow": ["net cash from operating activities", "cash generated from operations", "operating cash flow", "net cash generated from operating activities"],
+  "Capital Expenditure": ["capital expenditure", "additions to property plant and equipment", "purchase of property plant and equipment", "purchase of fixed assets"],
+  "Interest Expense": ["finance costs", "finance cost", "interest expense", "borrowing costs"],
+}
+
+const normalizeFinancialLabel = (label: string) =>
+  label.toLowerCase().normalize("NFKC").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ")
+
+export function standardizeFinancialFigures(source: Record<string, number>) {
+  const aliases = new Map<string, string>()
+  for (const [canonical, names] of Object.entries(canonicalFinancialAliases)) {
+    aliases.set(normalizeFinancialLabel(canonical), canonical)
+    for (const name of names) aliases.set(normalizeFinancialLabel(name), canonical)
+  }
+  const figures: Record<string, number> = {}
+  const unmapped: string[] = []
+  const conflicts: { canonical: string; sourceLabels: string[] }[] = []
+  const sources: Record<string, string[]> = {}
+  for (const [label, value] of Object.entries(source)) {
+    if (!Number.isFinite(value)) {
+      unmapped.push(label)
+      continue
+    }
+    const canonical = aliases.get(normalizeFinancialLabel(label))
+    if (!canonical) {
+      unmapped.push(label)
+      continue
+    }
+    sources[canonical] = [...(sources[canonical] ?? []), label]
+    if (figures[canonical] === undefined) figures[canonical] = value
+  }
+  for (const [canonical, sourceLabels] of Object.entries(sources)) {
+    if (sourceLabels.length > 1) conflicts.push({ canonical, sourceLabels })
+  }
+  return { figures, unmapped, conflicts }
 }

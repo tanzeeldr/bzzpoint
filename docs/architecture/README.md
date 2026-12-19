@@ -72,4 +72,4 @@ See [Phase 5 data validation and governance](./phase-5-data-validation-governanc
 
 ## Phase 6 — Financial Intelligence Engine
 
-See [Phase 6 financial intelligence](./phase-6-financial-intelligence.md) for the initial typed calculation engine, ratio status handling, growth/CAGR helpers, comparison compatibility and deferred analytics integration.
+See [Phase 6 financial intelligence](./phase-6-financial-intelligence.md) for the typed calculation engine, average-balance returns, statement-label normalization, period-aware comparison safeguards, growth/CAGR helpers and deferred analytics integration.

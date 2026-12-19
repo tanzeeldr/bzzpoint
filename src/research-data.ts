@@ -14,7 +14,7 @@ export type Research = { projects: Project[]; companies: Company[]; overrides?: 
 export const id = () => crypto.randomUUID()
 export const categories = ["Industry Analysis", "Comparative Company Research", "Individual Company Research", "Investment Research", "Custom Research"]
 export const stages = ["Document uploaded", "Document processing", "Financial data extraction", "Validation", "Awaiting user verification", "Dataset approved", "Analysis available"]
-export const modules = ["Overview", "Documents", "Financial Statements", "Ratio Analysis", "Trend Analysis", "Cost & Economics", "Operational Analysis", "Earnings Quality", "Valuation", "Research Notes"]
+export const modules = ["Overview", "Documents", "Financial Statements", "Ratio Analysis", "Trend Analysis", "Cost & Economics", "Operational Analysis", "Earnings Quality", "Valuation", "Investment Intelligence", "Research Notes"]
 export const thesisFields = ["Investment Overview", "Business Strengths", "Financial Strengths", "Competitive Position", "Growth Opportunities", "Risks", "Valuation Assumptions", "Bull Case", "Base Case", "Bear Case", "Final Assessment"]
 export const capabilities = [
   ["statement", "Financial Statement Analysis", "Review historical statements with links to source figures."],
