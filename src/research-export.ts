@@ -31,6 +31,7 @@ type ExportProject = {
   companies: string[]
   notes: ExportNote[]
   thesis: Record<string, string>
+  valuations?: Record<string, Record<string, number>>
   updated: string
   conclusions?: { id: string; text: string; citations: unknown[] }[]
 }
