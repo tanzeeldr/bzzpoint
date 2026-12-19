@@ -19,6 +19,7 @@ type ExportCompany = {
   basis: string
   exchange?: string
   figi?: string
+  marketData?: {date:string;open:number;high:number;low:number;close:number;volume:number;currency:string;sourceName:string;sourceUrl?:string;importedAt:string}[]
   reports: ExportReport[]
 }
 type ExportNote = { id: string; title: string; text: string; tags: string; company: string; metric: string; document: string }
@@ -95,6 +96,7 @@ export function serializeProjectJson(project: ExportProject, companies: ExportCo
     exchange: company.exchange ?? null,
     currency: company.currency,
     accountingBasis: company.basis,
+    marketData: company.marketData ?? [],
     reports: verifiedReports(company).map(report => ({
       id: report.id,
       name: report.name,
