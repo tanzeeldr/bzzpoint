@@ -1,12 +1,11 @@
 import type { Evidence } from "./research-data"
 import { createEnglishOcrWorker } from "./ocr"
-
 const aliases:Record<string,string> = {
   "Revenue":"revenue|net revenue|sales|net sales|revenue from contracts with customers|turnover",
   "Cost of Sales":"cost of sales|cost of revenue|cost of goods sold",
   "Gross Profit":"gross profit|gross loss",
   "Operating Profit":"operating profit|operating loss|profit from operations|profit from operation",
-  "Net Profit":"net profit|net loss|profit after tax|profit after taxation|profit for the year|profit for the period|loss for the year|loss for the period",
+  "Net Profit":"net profit|net loss|profit after tax|profit after taxation|profit for the year|loss for the year|profit for the period",
   "Cash":"cash|cash and cash equivalents|cash and bank balances",
   "Receivables":"trade receivables|trade debts|accounts receivable|receivables",
   "Inventory":"inventory|inventories|stock in trade|stock-in-trade",
@@ -20,17 +19,16 @@ const aliases:Record<string,string> = {
   "Interest Expense":"interest expense|finance cost|finance costs","Materials":"raw materials consumed|raw material consumed","Energy":"fuel and power|power and fuel|energy costs","Employee Costs":"employee costs|salaries, wages and benefits","Depreciation":"depreciation",
 }
 const patterns=Object.entries(aliases).map(([key,labels])=>[key,new RegExp(`^(?:${labels.split("|").sort((a,b)=>b.length-a.length).join("|")})(?=\\s|:|$)[: ]*`,"i")] as const)
-type ExtractedLine = {page:number;text:string;ocrConfidence?:number}
-export function candidatesFromLines(lines:ExtractedLine[]){
+export function candidatesFromLines(lines:{page:number;text:string}[]){
   const result:Record<string,Evidence[]>={}
   for(const {page,text,ocrConfidence} of lines){
-    const row=text.trim().replace(/\s+/g," ").replace(/^[•*]\\s*/,"")
+    const row=text.trim().replace(/\s+/g," ").replace(/^[•*]\s*/,"")
     for(const [name,pattern] of patterns){
       const match=pattern.exec(row)
       if(!match)continue
       const remainder=row.slice(match[0].length)
       if(!/^[\d(−+\-]/.test(remainder))continue
-      const tokens=remainder.match(/\(\s*[\\d,]+(?:\.\d+)?\s*\)|[−+\-]?[\\d,]+(?:\\.\\d+)?/g)??[]
+      const tokens=remainder.match(/\(\s*[\d,]+(?:\.\d+)?\s*\)|[−+\-]?[\d,]+(?:\.\d+)?/g)??[]
       for(const token of tokens.slice(0,4)){
         let value=Number(token.replace(/[,\s)]/g,"").replace(/[−(]/g,"-"))
         if(/\bloss\b|\bused in\b/i.test(match[0])&&value>0)value=-value
@@ -51,8 +49,10 @@ export function prefillFigures(candidates:Record<string,Evidence[]>, existing:Re
     if(figures[field]||!choices.length)continue
     const row=choices.filter(choice=>choice.page===choices[0].page&&choice.excerpt===choices[0].excerpt)
     const first=row[0]
+    // A short leading integer with two following amounts is commonly a note reference.
     const noteLike=row.length>=3&&Number.isInteger(first.value)&&Math.abs(first.value)>0&&Math.abs(first.value)<100&&row.slice(1,3).every(choice=>Math.abs(choice.value)>=100)
     const suggested=row[noteLike?1:0]
+    // Do not prefill a bare year reference in place of a monetary amount.
     if(row.length===1&&reportingYear&&String(suggested.value)===reportingYear)continue
     figures[field]=suggested
   }
@@ -71,7 +71,7 @@ export async function extractReport(file:File,progress:(done:number,total:number
   let ocrWorker:Awaited<ReturnType<typeof createEnglishOcrWorker>>|undefined
   try{
     const doc=await task.promise
-    const lines:ExtractedLine[]=[]
+    const lines:{page:number;text:string;ocrConfidence?:number}[]=[]
     for(let pageNo=1;pageNo<=doc.numPages;pageNo++){
       const page=await doc.getPage(pageNo), content=await page.getTextContent()
       const rows=new Map<number,{x:number;text:string}[]>()
@@ -84,8 +84,7 @@ export async function extractReport(file:File,progress:(done:number,total:number
       }
       const pageLines=[...rows].sort(([a],[b])=>b-a).map(([,row])=>row.sort((a,b)=>a.x-b.x).map(item=>item.text).join(" ").trim()).filter(Boolean)
       lines.push(...pageLines.map(text=>({page:pageNo,text})))
-      const nativeText=pageLines.join(" ").replace(/\s/g,"")
-      if(nativeText.length<35){
+      if(pageLines.join(" ").replace(/\s/g,"").length<35){
         if(!ocrWorker)ocrWorker=await createEnglishOcrWorker()
         const viewport=page.getViewport({scale:2})
         const canvas=document.createElement("canvas")
@@ -95,7 +94,7 @@ export async function extractReport(file:File,progress:(done:number,total:number
         await page.render({canvas,canvasContext:context,viewport}).promise
         const recognized=await ocrWorker.recognize(canvas)
         const confidence=recognized.data.confidence
-        const ocrLines=recognized.data.text.split(/\r?\n/).map(text=>text.trim()).filter(Boolean)
+        const ocrLines=recognized.data.text.split(/\r?\n/).map((text:string)=>text.trim()).filter(Boolean)
         lines.push(...ocrLines.map(text=>({page:pageNo,text,ocrConfidence:confidence})))
         canvas.width=0;canvas.height=0
       }
@@ -103,8 +102,5 @@ export async function extractReport(file:File,progress:(done:number,total:number
       progress(pageNo,doc.numPages)
     }
     return candidatesFromLines(lines)
-  }finally{
-    await ocrWorker?.terminate().catch(()=>undefined)
-    await task.destroy()
-  }
+  }finally{await ocrWorker?.terminate().catch(()=>undefined);await task.destroy()}
 }
