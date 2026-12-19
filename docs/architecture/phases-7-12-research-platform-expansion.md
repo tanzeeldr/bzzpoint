@@ -63,3 +63,10 @@ This increment is not a live feed, does not scrape PSX, and does not authorize r
 The workspace now supports a cross-project company watchlist, alert rules for imported market prices and the latest approved revenue, net profit, operating cash flow and net profit margin, plus an in-app event history. Alert rules fire on a false-to-true threshold transition and retain their last observed state to avoid repeated events on every evaluation. Users explicitly run evaluation after updating their data.
 
 **Boundary:** Watchlists, rules and event history are currently stored in the existing per-user workspace snapshot. Evaluation is user-initiated, not scheduled. Email/push notifications, background monitoring, multi-user collaboration and normalized server-side alert persistence remain outstanding.
+
+
+## Phase 12 — print-ready research report (first increment)
+
+Project-level Print Report now creates an A4 print layout containing the project scope, latest approved non-preview company financial figures with source pages, imported market-price source details, thesis sections, research notes and conclusions. The user can save it as PDF through the browser print dialog. The report clearly states its data boundaries and is generated locally in the browser.
+
+**Boundary:** This is user-initiated browser printing, not a server-generated PDF job. Background export workers, XLSX generation, signed download URLs, audit/expiry and automated delivery remain outstanding.

@@ -96,3 +96,15 @@
     color: #5226ab;
   }
 }
+
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  body { background: #fff !important; color: #111 !important; }
+  body * { visibility: hidden !important; }
+  .print-only-report, .print-only-report * { visibility: visible !important; }
+  .print-only-report { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; color: #111 !important; }
+  .no-print { display: none !important; }
+  .print-only-report section { break-inside: auto; }
+  .print-only-report tr, .print-only-report h2, .print-only-report h3 { break-after: avoid; }
+  .print-only-report article, .print-only-report dl > div { break-inside: avoid; }
+}
