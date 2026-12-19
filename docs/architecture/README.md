@@ -63,3 +63,8 @@ This document set translates the approved product decisions into an implementabl
 ## Approved multi-asset direction
 
 BizPoint's long-term product scope is a multi-asset investment research platform. Companies is the only active asset module for the current development focus. Commodities, Digital Assets and Real Estate are visible as Coming Soon modules, but their research engines and domain schemas are not part of the current implementation. See [Multi-asset product scope](./multi-asset-product-scope.md).
+
+
+## Phase 5 — Data Validation and Governance
+
+See [Phase 5 data validation and governance](./phase-5-data-validation-governance.md) for the deterministic Companies validation policy, duplicate/restatement handling, immutable workspace dataset snapshots and pending Supabase migration checks.

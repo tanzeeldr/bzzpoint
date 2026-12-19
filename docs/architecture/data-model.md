@@ -52,6 +52,8 @@
 - `conclusion_citations`
 
 ### Governance and operations
+- `dataset_validation_runs`
+- `dataset_validation_findings`
 - `audit_events`
 - `deletion_records`
 - `processing_usage`
@@ -501,6 +503,29 @@ Append-only to application roles. Never store raw capability tokens or provider 
 | metadata | jsonb | NN, default empty object |
 
 Usage data is an estimate unless reconciled against provider billing. Never represent estimated cost as an invoice amount.
+
+### 3.27 dataset_validation_runs and dataset_validation_findings
+
+| Column | Type | Rules / purpose |
+|---|---|---|
+| dataset_validation_runs.id | uuid | PK |
+| report_id | uuid | NN, FK company_reports.id |
+| extraction_job_id | uuid | Nullable FK extraction_jobs.id |
+| dataset_version_id | uuid | Nullable FK dataset_versions.id |
+| policy_version | text | NN; deterministic validation policy identifier |
+| validation_status | text | NN; passed, blocked, warnings |
+| blocking_count / warning_count / info_count | integer | NN, non-negative finding counts |
+| summary | jsonb | NN, object summary |
+| executed_at | timestamptz | NN, default now() |
+| executed_by | uuid | Nullable FK contributors.id |
+| dataset_validation_findings.id | uuid | PK |
+| validation_run_id | uuid | NN, FK dataset_validation_runs.id |
+| finding_code / severity / title / message | text | NN; stable finding code, blocking/warning/info severity and explanation |
+| metric_code | text | Nullable FK metric_definitions.code |
+| context | jsonb | NN, object context |
+| created_at | timestamptz | NN, default now() |
+
+Validation records are append-only evidence written by a trusted server. Authenticated browser users receive owner-scoped SELECT only. An approved dataset requires a validation run with zero blocking findings; warnings require manual approval. Approved and superseded dataset versions and their financial figures are immutable; corrections create new versions.
 
 ## 4. Relationships
 
