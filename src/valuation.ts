@@ -27,10 +27,15 @@ export function calculateDividendDiscount(a:{dividendPerShare:number;dividendGro
  return finite(value)?{status:"calculated",value,explanation:"Next year's dividend per share divided by the required return less perpetual dividend growth. Use only when stable dividend growth is defensible."}:{status:"invalid_inputs",explanation:"The supplied assumptions do not produce a finite dividend value."}
 }
 export function calculateRelativeValuation(a:{earningsPerShare:number;bookValuePerShare:number;ebitda:number;evEbitdaMultiple:number;peMultiple:number;pbMultiple:number;netDebt:number;sharesOutstanding:number}):{pe:ValuationResult;pb:ValuationResult;ev:ValuationResult}{
- if(!Object.values(a).every(finite)){const missing={status:"missing_inputs" as const,explanation:"Enter all required financial inputs and peer multiples; BizPoint does not infer missing values."};return {pe:missing,pb:missing,ev:missing}}
- const pe=a.earningsPerShare>0&&a.peMultiple>0?{status:"calculated" as const,value:a.earningsPerShare*a.peMultiple,explanation:"EPS multiplied by the assumed P/E multiple."}:{status:"missing_inputs" as const,explanation:"Positive EPS and a positive P/E multiple are required."}
- const pb=a.bookValuePerShare>0&&a.pbMultiple>0?{status:"calculated" as const,value:a.bookValuePerShare*a.pbMultiple,explanation:"Book value per share multiplied by the assumed P/B multiple."}:{status:"missing_inputs" as const,explanation:"Positive book value per share and a positive P/B multiple are required."}
- const ev=a.ebitda>0&&a.evEbitdaMultiple>0&&a.sharesOutstanding>0?{status:"calculated" as const,value:(a.ebitda*a.evEbitdaMultiple-a.netDebt)/a.sharesOutstanding,explanation:"EBITDA multiplied by the assumed EV/EBITDA multiple, less net debt, divided by shares outstanding."}:{status:"missing_inputs" as const,explanation:"Positive EBITDA, EV/EBITDA multiple and shares outstanding are required."}
+ const model=(inputs:number[],positive:number[],calculate:()=>number,explanation:string):ValuationResult=>{
+  if(inputs.some(value=>!finite(value)))return {status:"missing_inputs",explanation:"Enter the required inputs; BizPoint does not infer missing values."}
+  if(positive.some(value=>value<=0))return {status:"invalid_inputs",explanation:"The financial base and valuation multiple must be positive."}
+  const value=calculate()
+  return finite(value)?{status:"calculated",value,explanation}:{status:"invalid_inputs",explanation:"The supplied inputs do not produce a finite valuation."}
+ }
+ const pe=model([a.earningsPerShare,a.peMultiple],[a.earningsPerShare,a.peMultiple],()=>a.earningsPerShare*a.peMultiple,"EPS multiplied by the assumed P/E multiple.")
+ const pb=model([a.bookValuePerShare,a.pbMultiple],[a.bookValuePerShare,a.pbMultiple],()=>a.bookValuePerShare*a.pbMultiple,"Book value per share multiplied by the assumed P/B multiple.")
+ const ev=model([a.ebitda,a.evEbitdaMultiple,a.netDebt,a.sharesOutstanding],[a.ebitda,a.evEbitdaMultiple,a.sharesOutstanding],()=>(a.ebitda*a.evEbitdaMultiple-a.netDebt)/a.sharesOutstanding,"EBITDA multiplied by the assumed EV/EBITDA multiple, less net debt, divided by shares outstanding.")
  return {pe,pb,ev}
 }
 export function marginOfSafety(intrinsicValue:number,currentPrice:number):ValuationResult{
