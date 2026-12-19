@@ -184,7 +184,7 @@ export default function App(){
     if(!auth.session){setCloudReady(true);auth.workspaceLoaded();return}
     loadWorkspace(auth.session).then(async cloud=>{
       if(!active)return
-      if(cloud){const savedProfile=cloud.profile;const accountProfile={name:accountName||savedProfile?.name||"Researcher",email:auth.session?.user.email??savedProfile?.email??"",countryCode:accountCountry||savedProfile?.countryCode,notifications:savedProfile?.notifications??false};setResearch({...cloud,profile:accountProfile});if(!savedProfile||savedProfile.name!==accountProfile.name||savedProfile.email!==accountProfile.email||savedProfile.countryCode!==accountProfile.countryCode)await saveWorkspace(auth.session!,{...cloud,profile:accountProfile});localStorage.removeItem(storageKey)}
+      if(cloud){const savedProfile=cloud.profile;const accountProfile={name:savedProfile?.name||accountName||"Researcher",email:auth.session?.user.email??savedProfile?.email??"",countryCode:accountCountry||savedProfile?.countryCode,notifications:savedProfile?.notifications??false};setResearch({...cloud,profile:accountProfile});if(!savedProfile||savedProfile.name!==accountProfile.name||savedProfile.email!==accountProfile.email||savedProfile.countryCode!==accountProfile.countryCode)await saveWorkspace(auth.session!,{...cloud,profile:accountProfile});localStorage.removeItem(storageKey)}
       else {
         const local=readResearch()
         if(local.projects.length||local.companies.length){setResearch(local);await saveWorkspace(auth.session!,local);localStorage.removeItem(storageKey)}

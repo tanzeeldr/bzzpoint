@@ -30,8 +30,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(() => ({
     session, loading,
     requireFiles(files, resume) {
-      setPending({ files, resume }); setError(""); if (!session) { setMode("signup"); setAuthOpen(true) }
-      setPending({ files, resume }); setMode("signup"); setError(""); setAuthOpen(true)
+      setPending({ files, resume });
+      setError("");
+      if (!session) {
+        setMode("signup");
+        setAuthOpen(true);
+      }
     },
     closeAuth() { setAuthOpen(false); setPending(null); setError("") },
     async logout() { await signOut(); setSession(null) },
