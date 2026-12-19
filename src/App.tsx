@@ -12,6 +12,7 @@ import { lookupOpenFigi, type OpenFigiMatch } from "./openfigi"
 import { downloadProjectExport } from "./research-export"
 import { restoreNoteRevision, saveNoteRevision } from "./note-revisions"
 import { ValuationWorkspace } from "./valuation-workspace"
+import { MarketDataWorkspace } from "./market-data-workspace"
 
 const storageKey="bizpoint-research-preview-v1"
 const emptyResearch:Research={projects:[],companies:[]}
@@ -349,7 +350,7 @@ export default function App(){
       const latest=analysisYears([company]).at(-1)
       if(module==="Documents")body=<Documents key={route} company={company} update={updateCompany} go={go} Picker={FilePicker} sourceReport={parts[5]} sourcePage={Number(parts[6])||undefined}/>
       else if(module==="Edit company")body=<Section title="Company information" description="Changes apply across all projects linked to this company."><CompanyForm company={company} available={[]} submit={next=>{updateCompany(next,"Company information updated");open(companyPath(project.id,company.id))}} attach={()=>{}}/></Section>
-      else if(module==="Financial Statements")body=<Statements key={company.id} {...p} openReports={()=>go("Documents")}/>
+      else if(module==="Market Data")body=<MarketDataWorkspace key={company.id} company={company} update={updateCompany}/>\n      else if(module==="Financial Statements")body=<Statements key={company.id} {...p} openReports={()=>go("Documents")}/>
       else if(module==="Ratio Analysis")body=<RatioAnalysis key={company.id} {...p} openReports={()=>go("Documents")}/>
       else if(module==="Trend Analysis")body=<HistoryAnalysis key={company.id} companies={[company]} values={values} source={setSource}/>
       else if(module==="Research Notes")body=<Notes key={`${project.id}-${company.id}`} project={project} company={company} companies={linked} onChange={(notes,label)=>updateProject(project.id,{notes},label)}/>
