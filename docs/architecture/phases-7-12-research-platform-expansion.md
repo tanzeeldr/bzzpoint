@@ -49,3 +49,10 @@ The project overview now offers CSV and JSON exports without requiring a paid pr
 Research Notes now support explicit, user-created content snapshots. Each snapshot preserves the note title, body and tags; restoring an earlier snapshot appends a new revision rather than rewriting prior snapshots. Duplicate snapshots of unchanged content are suppressed. Company, metric and document links remain attached to the live note.
 
 **Persistence boundary:** These revisions are stored inside the existing per-user workspace snapshot and therefore follow that snapshot's current local/cloud persistence behavior. They are not yet written to the normalized `research_note_revisions` table, and this client-side history is not a tamper-proof audit log. Trusted normalized note CRUD, server-generated revisions and cross-device database synchronization remain outstanding.
+
+
+## Phase 9 — user-supplied PSX market history (first increment)
+
+A company-level Market Data workspace accepts user-supplied CSV OHLCV observations. Imports require a source name and an explicit confirmation that the user has rights to use the data in their private workspace. Rows are validated for ISO dates, finite non-negative values, valid high/low relationships, duplicate dates, and bounded file/row sizes. Market observations remain separate from approved statement figures and preserve source metadata. The latest imported close may be used as the valuation comparison price unless the user manually overrides it.
+
+This increment is not a live feed, does not scrape PSX, and does not authorize redistribution. Automated provider integration, data licensing, refresh schedules, corporate-action adjustments, FX, and sector benchmarking remain outstanding.

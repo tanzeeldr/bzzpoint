@@ -1,11 +1,12 @@
 import { calculateRatio } from "./financial-intelligence"
 import type { ValuationInputs } from "./valuation"
+import type { MarketBar } from "./market-data"
 
 export type Evidence = { value: number; page?: number; excerpt?: string }
 export type ReviewMetrics = { seconds:number; suggested:number; corrected:number; sourced:number }
 export type DatasetVersion = { id:string; versionNumber:number; approvedAt:string; approvalMethod:"manual"|"automatic"; policyVersion:string; validation:{policyVersion:string;checkedAt:string;passed:boolean;blockingCount:number;warningCount:number;infoCount:number;findings:{code:string;severity:"blocking"|"warning"|"info";title:string;message:string;metric?:string}[]}; figures:Record<string,Evidence> }
 export type Report = { id: string; name: string; year: string; periodType?:"annual"|"half_year"|"quarterly"|"interim"|"ttm"; periodStart?:string; periodEnd?:string; stage: number; figures?: Record<string,Evidence>; candidates?: Record<string,Evidence[]>; scale?: string; preview?: boolean; issue?: string; review?:ReviewMetrics; restated?:boolean; versions?:DatasetVersion[]; supersededBy?:string }
-export type Company = { id: string; name: string; symbol: string; sector: string; currency: string; basis: string; reports: Report[]; exchange?:string; figi?:string; compositeFigi?:string; shareClassFigi?:string; example?: number }
+export type Company = { marketData?: MarketBar[]; id: string; name: string; symbol: string; sector: string; currency: string; basis: string; reports: Report[]; exchange?:string; figi?:string; compositeFigi?:string; shareClassFigi?:string; example?: number }
 export type History = { label: string; date: string }
 export type NoteRevision = { id: string; createdAt: string; title: string; text: string; tags: string }
 export type Note = { id: string; title: string; text: string; tags: string; company: string; metric: string; document: string; revisions?: NoteRevision[] }
@@ -16,7 +17,7 @@ export type Research = { projects: Project[]; companies: Company[]; overrides?: 
 export const id = () => crypto.randomUUID()
 export const categories = ["Industry Analysis", "Comparative Company Research", "Individual Company Research", "Investment Research", "Custom Research"]
 export const stages = ["Document uploaded", "Document processing", "Financial data extraction", "Validation", "Awaiting user verification", "Dataset approved", "Analysis available"]
-export const modules = ["Overview", "Documents", "Financial Statements", "Ratio Analysis", "Trend Analysis", "Cost & Economics", "Operational Analysis", "Earnings Quality", "Valuation", "Investment Intelligence", "Research Notes"]
+export const modules = ["Overview", "Documents", "Market Data", "Financial Statements", "Ratio Analysis", "Trend Analysis", "Cost & Economics", "Operational Analysis", "Earnings Quality", "Valuation", "Investment Intelligence", "Research Notes"]
 export const thesisFields = ["Investment Overview", "Business Strengths", "Financial Strengths", "Competitive Position", "Growth Opportunities", "Risks", "Valuation Assumptions", "Bull Case", "Base Case", "Bear Case", "Final Assessment"]
 export const capabilities = [
   ["statement", "Financial Statement Analysis", "Review historical statements with links to source figures."],
