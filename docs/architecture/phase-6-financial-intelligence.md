@@ -99,3 +99,11 @@ Line-item aliases are intentionally conservative. A mapped label is a candidate 
 13. Canonical mapping returns unknown labels separately.
 14. Multiple source labels mapping to one canonical metric are surfaced as conflicts rather than silently summed or overwritten.
 15. Comparative analysis must not overlay companies with different currencies, reporting bases, source trust classes or fiscal periods.
+
+
+## Product increment — All trends and Investment Intelligence
+
+- Historical Trend Analysis now offers an **All Metrics** selection that renders separate charts for each available metric, preserving each metric's own unit and scale. Missing observations remain gaps; metrics without observations are omitted.
+- Added an **Investment Intelligence** company-analysis section after Valuation. It synthesizes simple period-to-period financial signals (revenue direction, operating margin, liability burden and cash conversion) and distinguishes positive signals from items requiring investigation.
+- The section explicitly withholds an investment opportunity conclusion until valuation, market-price, sector and qualitative-risk inputs exist. It does not issue buy/sell instructions or apply universal sector-independent scoring thresholds.
+- The first increment is deterministic and data-grounded; AI-generated narrative, peer/sector normalization, valuation models and evidence-linked investment conditions remain future work.
