@@ -5,6 +5,7 @@ import type { Company, Evidence, Report } from "./research-data"
 import { extractReport, prefillFigures } from "./report-extraction"
 import { badge, button, card, Dialog, Empty, Field, Icon, iconTile, input, primary, Section, statusBadge, Tabs } from "./research-ui"
 import { PdfReview } from "./pdf-review"
+import { useProgressiveAuth } from "./auth-context"
 
 const selectedFiles=new Map<string,File>()
 const reviewSeconds=new Map<string,number>()
@@ -19,6 +20,7 @@ const stateLabel=(r:Report)=>approved(r)?"Approved":r.id.startsWith("sample-")&&
 const byYear=(a:Report,b:Report)=>Number(b.year)-Number(a.year)
 type Batch = { ids:string[]; completed:number; current:string; preview:boolean; done:number; total:number; failed:number }
 export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{company:Company;update:(company:Company,label?:string)=>void;go:(module:string)=>void;Picker:ComponentType<{onFiles:(files:File[])=>void;compact?:boolean}>;sourceReport?:string;sourcePage?:number}){
+  const auth=useProgressiveAuth()
   const [activeId,setActive]=useState(company.reports.find(r=>r.id===sourceReport)?.id??company.reports.find(r=>!approved(r)&&!r.id.startsWith("sample-"))?.id??company.reports[0]?.id??"")
   const [page,setPage]=useState(sourcePage||1)
   const [selectedMetric,setSelectedMetric]=useState("")
@@ -61,8 +63,7 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
   }
   function attachSource(file:File){
     if(!active)return
-    selectedFiles.set(active.id,file)
-    refreshFile(value=>value+1)
+    auth.requireFiles([file],files=>{const selected=files[0];if(!selected)return;selectedFiles.set(active.id,selected);refreshFile(value=>value+1)})
   }
   function setFigure(name:string,entry?:Evidence){
     if(!active)return
@@ -90,6 +91,8 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
         if(preview){
           await new Promise(resolve=>setTimeout(resolve,160))
           result={...r,stage:4,preview:true,issue:undefined,scale:"Millions",candidates:undefined,figures:previewFigures(company,+r.year)}
+          const previewFile=selectedFiles.get(r.id)
+          if(previewFile){try{await auth.cleanupFiles([previewFile])}catch{result={...r,stage:-1,issue:"The temporary cloud PDF could not be deleted. Reattach the report to retry cleanup."}}}
         }else{
           const file=selectedFiles.get(r.id)
           try{
@@ -99,6 +102,11 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
           }catch{
             state={...state,failed:state.failed+1}
             result={...r,stage:-1,issue:file?"This PDF could not be read. Try an unlocked, text-based copy or enter figures manually.":"Reattach this PDF to retry extraction."}
+          }finally{
+            if(file){
+              try{await auth.cleanupFiles([file])}
+              catch{result={...r,stage:-1,issue:"Extraction finished but the temporary cloud PDF could not be deleted. Reattach the report to retry cleanup."};state={...state,failed:state.failed+1}}
+            }
           }
         }
         if(!alive.current)return
@@ -128,7 +136,7 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
     <ol aria-label="Report workflow" className={`${card} grid grid-cols-2 gap-2 p-3 sm:grid-cols-4`}>{["Add reports","Extract text","Verify figures","Analyze"].map((step,i)=><li key={step} aria-current={i===currentStep?"step":undefined} className={`flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-2 text-sm font-semibold ${i===currentStep?"border-[#e4d9fb] bg-tint text-brand-deep":"border-transparent text-muted"}`}><span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${i===currentStep?"bg-brand text-white":i<currentStep?"bg-[#e5f5ed] text-[#1b5c43]":"bg-canvas"}`}>{i<currentStep?<Icon name="check" size={14}/>:i+1}</span>{step}</li>)}</ol>
     <div className={`grid items-start gap-4 ${isReviewing?"":"xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"}`}>
       <Section title="Annual reports" description="PDFs are opened locally and need to be reattached after a reload." action={<span className={badge}>{company.reports.length} {company.reports.length===1?"report":"reports"}</span>}>
-        <Picker compact onFiles={files=>{const added=newReports(files).sort(byYear);if(added.length){const current=snapshot.current;const next={...current,reports:[...current.reports,...added]};snapshot.current=next;update(next,"Reports selected");if(!reading)select(added[0].id)}}}/>
+        <Picker compact onFiles={files=>{auth.requireFiles(files,readyFiles=>{const added=newReports(readyFiles).sort(byYear);if(added.length){const current=snapshot.current;const next={...current,reports:[...current.reports,...added]};snapshot.current=next;update(next,"Reports selected");if(!reading)select(added[0].id)}})}}/>
         {!!pending.length&&!reading&&<div className="mt-3 flex flex-wrap gap-2"><button className={primary} onClick={()=>run(pending,false)}><Icon name="statement" size={17}/> Extract all from PDFs ({pending.length})</button><button className={button} onClick={()=>run(pending,true)}>Prepare all for preview</button></div>}
         {batch&&<div className="mt-3 space-y-1.5 rounded-lg border border-line bg-canvas p-3"><p role="status" className="text-sm font-semibold">{batch.completed} of {batch.ids.length} processed{batch.failed?` · ${batch.failed} need attention`:""}</p><progress max={batch.ids.length} value={batch.completed} aria-label="Reports processed" className="block w-full accent-brand"/>{reading&&<p className="text-sm text-muted">You can review completed reports while the queue runs. Keep this view open to finish processing.</p>}</div>}
         {!!readyCount&&<p className="mt-3 text-sm font-semibold text-brand-deep">{readyCount} ready for review</p>}
@@ -160,7 +168,7 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
           <div className="rounded-xl border border-line bg-canvas p-3"><p aria-live="polite" className="text-sm font-semibold">{count} figures entered</p>{conflict&&<p role="alert" className="mt-2 text-sm text-muted">An approved report already covers this year. Remove it first or choose a different year.</p>}{!active.preview&&<label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={attest} onChange={e=>setAttest(e.target.checked)}/> I checked the values, year, units, and reporting basis against the report.</label>}<button className={`${primary} mt-2`} disabled={!yearValid(active.year)||!active.scale||!count||(!attest&&!active.preview)||conflict} onClick={approve}>{nextReview?"Approve & review next":"Approve & unlock analysis"}</button></div>
           </div>
         </div>:reading&&batch.ids.indexOf(active.id)>=batch.completed?<div className="space-y-3"><p className="text-sm font-semibold">{batch.current!==active.id?"Waiting in queue":batch.preview?"Preparing preview figures…":batch.total?`Reading page ${batch.done} of ${batch.total}`:"Opening PDF…"}</p>{batch.current===active.id&&<progress aria-label="Current report progress" max={batch.total||1} value={batch.total?batch.done:undefined} className="w-full accent-brand"/>}</div>:<div className="space-y-3"><p className="text-sm text-muted">Prepare a populated preview, extract figures from the PDF, or enter them manually.</p><div className="flex flex-wrap gap-2">
-          {selectedFiles.has(active.id)?<button disabled={reading} className={primary} onClick={()=>run([active],false)}>{active.stage===-1?"Retry extraction":"Extract figures"}</button>:<label className={`${primary} cursor-pointer focus-within:ring-2 focus-within:ring-brand`}>Reattach PDF<input disabled={reading} type="file" className="sr-only" accept=".pdf,application/pdf" aria-label="Reattach PDF" onChange={e=>{const file=e.target.files?.[0];if(file){selectedFiles.set(active.id,file);amend({...active,name:file.name,stage:0,issue:undefined},"PDF reattached")}}}/></label>}
+          {selectedFiles.has(active.id)?<button disabled={reading} className={primary} onClick={()=>run([active],false)}>{active.stage===-1?"Retry extraction":"Extract figures"}</button>:<label className={`${primary} cursor-pointer focus-within:ring-2 focus-within:ring-brand`}>Reattach PDF<input disabled={reading} type="file" className="sr-only" accept=".pdf,application/pdf" aria-label="Reattach PDF" onChange={e=>{const file=e.target.files?.[0];if(file)auth.requireFiles([file],files=>{const selected=files[0];if(selected){selectedFiles.set(active.id,selected);amend({...active,name:selected.name,stage:0,issue:undefined},"PDF reattached")}});e.target.value=""}}/></label>}
           <button disabled={reading} className={button} onClick={()=>run([active],true)}>Prepare preview</button>
           <button disabled={reading} className={button} onClick={()=>{amend({...active,stage:4,issue:undefined},"Manual review opened");requestAnimationFrame(()=>review.current?.focus())}}>Enter figures manually</button>
         </div></div>}
@@ -168,7 +176,7 @@ export function Documents({company,update,go,Picker,sourceReport,sourcePage}:{co
         </div>
       </Section>
     </div>
-    {deleteId&&<Dialog title="Remove report?" close={()=>setDelete("")}><p className="mb-4 text-sm text-muted">This removes the report and its figures from every project linked to the company.</p><button className={primary} onClick={()=>{selectedFiles.delete(deleteId);const remaining=company.reports.filter(r=>r.id!==deleteId);update({...company,reports:remaining},"Report removed");select(remaining[0]?.id??"");setDelete("")}}>Remove report</button></Dialog>}
+    {deleteId&&<Dialog title="Remove report?" close={()=>setDelete("")}><p className="mb-4 text-sm text-muted">This removes the report and its figures from every project linked to the company.</p><button className={primary} onClick={async()=>{const file=selectedFiles.get(deleteId);if(file){try{await auth.cleanupFiles([file])}catch{return}}selectedFiles.delete(deleteId);const remaining=company.reports.filter(r=>r.id!==deleteId);update({...company,reports:remaining},"Report removed");select(remaining[0]?.id??"");setDelete("")}}>Remove report</button></Dialog>}
   </div>
 }
 export const elapsedLabel=(seconds:number)=>seconds<60?`${Math.round(seconds)}s`:`${Math.floor(seconds/60)}m ${Math.round(seconds%60)}s`
