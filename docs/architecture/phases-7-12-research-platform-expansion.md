@@ -56,3 +56,10 @@ Research Notes now support explicit, user-created content snapshots. Each snapsh
 A company-level Market Data workspace accepts user-supplied CSV OHLCV observations. Imports require a source name and an explicit confirmation that the user has rights to use the data in their private workspace. Rows are validated for ISO dates, finite non-negative values, valid high/low relationships, duplicate dates, and bounded file/row sizes. Market observations remain separate from approved statement figures and preserve source metadata. The latest imported close may be used as the valuation comparison price unless the user manually overrides it.
 
 This increment is not a live feed, does not scrape PSX, and does not authorize redistribution. Automated provider integration, data licensing, refresh schedules, corporate-action adjustments, FX, and sector benchmarking remain outstanding.
+
+
+## Phase 11 — PSX watchlists and user-evaluated threshold alerts (first increment)
+
+The workspace now supports a cross-project company watchlist, alert rules for imported market prices and the latest approved revenue, net profit, operating cash flow and net profit margin, plus an in-app event history. Alert rules fire on a false-to-true threshold transition and retain their last observed state to avoid repeated events on every evaluation. Users explicitly run evaluation after updating their data.
+
+**Boundary:** Watchlists, rules and event history are currently stored in the existing per-user workspace snapshot. Evaluation is user-initiated, not scheduled. Email/push notifications, background monitoring, multi-user collaboration and normalized server-side alert persistence remain outstanding.
