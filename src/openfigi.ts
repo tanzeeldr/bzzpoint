@@ -5,7 +5,7 @@ export function normalizeOpenFigiTicker(value:string){
  return ticker
 }
 export type OpenFigiMatch={name:string;ticker:string;exchangeCode:string;securityType:string;marketSector:string;compositeFigi:string;shareClassFigi:string;figi:string}
-export async function lookupOpenFigi(session:SupabaseSession,ticker:string,exchangeCode=""){
+export async function lookupOpenFigi(session:SupabaseSession,ticker:string,exchangeCode=""){\n ticker=normalizeOpenFigiTicker(ticker)
  const url=import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/,""),key=import.meta.env.VITE_SUPABASE_ANON_KEY
  if(!url||!key)throw new Error("Supabase is not configured.")
  const response=await fetch(url+"/functions/v1/openfigi-mapping",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+session.access_token},body:JSON.stringify({ticker,exchangeCode})})
