@@ -43,16 +43,26 @@ export function Table({head,children}:{head:string[];children:ReactNode}) {
 }
 export const td = "px-3 py-3"
 export const chartColors = ["#703fdb","#392052","#397877"]
-export function Plot({years,series,mode="Line",unit=""}:{years:number[];series:{label:string;values:(number|undefined)[]}[]; mode?:string;unit?:string}) {
-  const width=660,height=230, left=76, right=22, top=16,bottom=40, values=series.flatMap(s=>s.values.filter((v):v is number=>v!==undefined))
+export function Plot({years,series,mode="Line",unit="",xLabel="Fiscal year",yLabel}:{years:number[];series:{label:string;values:(number|undefined)[]}[]; mode?:string;unit?:string;xLabel?:string;yLabel:string}) {
+  const width=760,height=300,right=24,top=22,bottom=66,values=series.flatMap(s=>s.values.filter((v):v is number=>v!==undefined))
   if(!values.length) return <Empty icon="trend" title="No comparable values" description="A chart is available when the selected metric has reported inputs."/>
-  const min=Math.min(0,...values), max=Math.max(1,...values), x=(i:number)=>left+(width-left-right)*(i+.5)/years.length, y=(n:number)=>top+(max-n)/(max-min)*(height-top-bottom)
+  const min=Math.min(0,...values),max=Math.max(1,...values)
+  const tickLabels=[0,.25,.5,.75,1].map(f=>fmt(min+(max-min)*f,unit))
+  const longest=Math.max(...tickLabels.map(label=>label.length))
+  const left=Math.max(104,Math.min(190,longest*9+38))
+  const x=(i:number)=>left+(width-left-right)*(i+.5)/Math.max(1,years.length)
+  const y=(n:number)=>top+(max-n)/(max-min)*(height-top-bottom)
   return <figure className="min-w-0 rounded-xl border border-line bg-canvas p-3 sm:p-4">
     <div className="mb-3 flex flex-wrap gap-3">{series.map((s,i)=><span key={s.label} className="flex items-center gap-2 text-sm font-medium text-muted"><i className="size-2.5 rounded-sm" style={{background:chartColors[i%3]}}/>{s.label}</span>)}</div>
-    <div className="overflow-x-auto rounded-lg border border-line bg-white" tabIndex={0} role="region" aria-label="Scrollable historical chart"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Historical series; exact values are available in the data table." className="w-full min-w-[530px]">
-      {[0,.25,.5,.75,1].map(f=>{const v=min+(max-min)*f;return <g key={f}><path d={`M${left} ${y(v)}H${width-right}`} stroke="var(--color-line)" strokeDasharray="4 4"/><text x={left-7} y={y(v)+4} textAnchor="end" fontSize="15" fill="var(--color-muted)">{fmt(v,unit)}</text></g>})}
-      {years.map((year,i)=><text key={year} x={x(i)} y={height-13} textAnchor="middle" fontSize="15" fill="var(--color-muted)">{year}</text>)}
-      {series.map((s,j)=>s.values.map((v,i)=>v===undefined?null:mode==="Bar"?<rect key={`${j}-${i}`} x={x(i)-series.length*13/2+j*13} y={Math.min(y(v),y(0))} width="10" height={Math.abs(y(0)-y(v))} rx="2" fill={chartColors[j%3]}/>:<g key={`${j}-${i}`} fill={chartColors[j%3]}>{i>0 && s.values[i-1]!==undefined && <path d={`M${x(i-1)} ${y(s.values[i-1]!)}L${x(i)} ${y(v)}`} stroke={chartColors[j%3]} strokeWidth="3"/>}<circle cx={x(i)} cy={y(v)} r="4"/></g>))}
-    </svg></div>
+    <div className="overflow-x-auto rounded-lg border border-line bg-white" tabIndex={0} role="region" aria-label="Scrollable chart. Horizontal axis: fiscal year. Vertical axis: selected metric.">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${yLabel} by ${xLabel}. Exact values are available in the data table.`} className="block w-full min-w-[620px]">
+        {[0,.25,.5,.75,1].map((f,i)=>{const v=min+(max-min)*f;return <g key={f}><path d={`M${left} ${y(v)}H${width-right}`} stroke="var(--color-line)" strokeDasharray="4 4"/><text x={left-12} y={y(v)+4} textAnchor="end" fontSize="14" fill="var(--color-muted)">{tickLabels[i]}</text></g>})}
+        <text x="20" y={height/2} transform={`rotate(-90 20 ${height/2})`} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--color-ink)">{yLabel}</text>
+        {years.map((year,i)=><text key={year} x={x(i)} y={height-39} textAnchor="middle" fontSize="14" fill="var(--color-muted)">{year}</text>)}
+        <text x={(left+width-right)/2} y={height-9} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--color-ink)">{xLabel}</text>
+        {series.map((s,j)=>s.values.map((v,i)=>v===undefined?null:mode==="Bar"?<rect key={`${j}-${i}`} x={x(i)-series.length*13/2+j*13} y={Math.min(y(v),y(0))} width="10" height={Math.abs(y(0)-y(v))} rx="2" fill={chartColors[j%3]}><title>{`${s.label}, FY ${years[i]}: ${fmt(v,unit)}`}</title></rect>:<g key={`${j}-${i}`} fill={chartColors[j%3]}>{i>0&&s.values[i-1]!==undefined&&<path d={`M${x(i-1)} ${y(s.values[i-1]!)}L${x(i)} ${y(v)}`} stroke={chartColors[j%3]} strokeWidth="3"/>}<circle cx={x(i)} cy={y(v)} r="4"><title>{`${s.label}, FY ${years[i]}: ${fmt(v,unit)}`}</title></circle></g>))}
+      </svg>
+    </div>
+    <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"><span><strong className="text-ink">X-axis:</strong> {xLabel}</span><span><strong className="text-ink">Y-axis:</strong> {yLabel}</span><span>Missing years appear as gaps.</span></figcaption>
   </figure>
 }
