@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { calculateRatio, financialRatios, CALCULATION_ENGINE_VERSION, FORMULA_VERSION } from "../../../src/financial-intelligence.ts"
+import type { CalculationResult } from "../../../src/financial-intelligence.ts"
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"}
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}})
@@ -59,7 +60,7 @@ Deno.serve(async req=>{
    const inputs:Record<string,number>={}
    const inputRows:{financial_figure_id:string;input_code:string;input_value_snapshot:number}[]=[]
    for(const inputName of definition.inputs){const figure=sourceByLabel.get(inputName);if(figure&&!duplicates.has(inputName)){inputs[inputName]=Number(figure.value);inputRows.push({financial_figure_id:figure.id,input_code:inputName,input_value_snapshot:Number(figure.value)})}}
-   const result=definition.inputs.some(name=>duplicates.has(name))
+   const result:CalculationResult=definition.inputs.some(name=>duplicates.has(name))
     ?{code:definition.code,name:definition.name,status:"invalid_inputs",unit:definition.unit,expression:definition.expression,inputs,missingInputs:[],explanation:"Multiple source figures map to the same canonical input; resolve the mapping before calculating."}
     :calculateRatio(definition,inputs)
    const fingerprint=await sha256(JSON.stringify({datasetVersionId:dataset.id,periodLabel,engine:CALCULATION_ENGINE_VERSION,formulaVersion:FORMULA_VERSION,code:definition.code,inputs:inputRows.map(row=>[row.financial_figure_id,row.input_code,row.input_value_snapshot]),result:result.value??null,status:result.status}))
