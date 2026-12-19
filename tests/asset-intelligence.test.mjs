@@ -12,6 +12,7 @@ test("commodity balance flags material reconciliation gaps and rejects negative 
   assert.equal(calculateCommodityBalance({ production: 120, imports: 30, exports: 20, consumption: 100, openingInventory: 10, reportedClosingInventory: 55 }).status, "unusual_base")
   assert.equal(calculateCommodityBalance({ production: 10, imports: 0, exports: 20, consumption: 0, openingInventory: 0 }).status, "invalid_inputs")
   assert.equal(calculateCommodityBalance({ production: -1, imports: 0, exports: 0, consumption: 0 }).status, "invalid_inputs")
+  assert.equal(calculateCommodityBalance({ production: Number.MAX_VALUE, imports: Number.MAX_VALUE, exports: 0, consumption: 0 }).status, "invalid_inputs")
   assert.equal(calculateCommodityBalance({ production: 10, imports: 0, exports: 0, consumption: 0 }).status, "calculated")
 })
 
@@ -28,6 +29,7 @@ test("futures curve classification distinguishes contango, backwardation and fla
   assert.equal(classifyFuturesCurve(100, 100).values?.structure, "flat")
   assert.equal(classifyFuturesCurve(0, 10).status, "zero_denominator")
   assert.equal(classifyFuturesCurve(-1, 10).status, "invalid_inputs")
+  assert.equal(classifyFuturesCurve(Number.MIN_VALUE, Number.MAX_VALUE).status, "invalid_inputs")
 })
 
 test("token metrics calculate market cap, FDV, supply shares and rates", () => {
@@ -41,7 +43,8 @@ test("token metrics reject inconsistent supplies and avoid undefined denominator
   assert.equal(calculateTokenMetrics({ price: 2, circulatingSupply: 100, maximumSupply: 90 }).status, "invalid_inputs")
   assert.equal(calculateTokenMetrics({ price: 2, circulatingSupply: 10, annualStakingRewards: 2, stakedSupply: 0 }).status, "zero_denominator")
   assert.equal(calculateTokenMetrics({ price: 2, circulatingSupply: 0, totalSupply: 0 }).values?.marketCapitalization, 0)
-  assert.equal(calculateTokenMetrics({ price: -1, circulatingSupply: 10 }).status, "missing_inputs")
+  assert.equal(calculateTokenMetrics({ price: -1, circulatingSupply: 10 }).status, "invalid_inputs")
+  assert.equal(calculateTokenMetrics({ price: Number.MAX_VALUE, circulatingSupply: 2 }).status, "invalid_inputs")
 })
 
 test("property metrics calculate NOI, yields, DSCR and cash-on-cash return", () => {
@@ -53,7 +56,9 @@ test("property metrics calculate NOI, yields, DSCR and cash-on-cash return", () 
 test("property metrics enforce occupancy and explain zero denominators", () => {
   assert.equal(calculatePropertyMetrics({ purchasePrice: 100, monthlyPotentialRent: 1, occupancyRate: 1.1, annualOperatingExpenses: 0 }).status, "invalid_inputs")
   assert.equal(calculatePropertyMetrics({ purchasePrice: 0, monthlyPotentialRent: 1, occupancyRate: 1, annualOperatingExpenses: 0 }).status, "zero_denominator")
-  assert.equal(calculatePropertyMetrics({ purchasePrice: 100, monthlyPotentialRent: 1, occupancyRate: 1, annualOperatingExpenses: 0, annualDebtService: 0 }).status, "zero_denominator")
+  const noDebt = calculatePropertyMetrics({ purchasePrice: 100, monthlyPotentialRent: 1, occupancyRate: 1, annualOperatingExpenses: 0, annualDebtService: 0 })
+  assert.equal(noDebt.status, "zero_denominator")
+  assert.equal(noDebt.values?.netOperatingIncome, 12)
   assert.equal(calculatePropertyMetrics({ purchasePrice: 100, monthlyPotentialRent: 1, occupancyRate: 1, annualOperatingExpenses: 0, annualDebtService: 1, equityInvested: 0 }).status, "zero_denominator")
   assert.equal(calculatePropertyMetrics({ purchasePrice: 100, monthlyPotentialRent: 1, occupancyRate: 1, annualOperatingExpenses: -1 }).status, "invalid_inputs")
 })
