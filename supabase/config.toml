@@ -1,0 +1,2 @@
+[functions.calculate-financials]
+verify_jwt = false
