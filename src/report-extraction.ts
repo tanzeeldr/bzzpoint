@@ -24,16 +24,16 @@ type ExtractedLine = {page:number;text:string;ocrConfidence?:number}
 export function candidatesFromLines(lines:ExtractedLine[]){
   const result:Record<string,Evidence[]>={}
   for(const {page,text,ocrConfidence} of lines){
-    const row=text.trim().replace(/\\s+/g," ").replace(/^[•*]\\s*/,"")
+    const row=text.trim().replace(/\s+/g," ").replace(/^[•*]\\s*/,"")
     for(const [name,pattern] of patterns){
       const match=pattern.exec(row)
       if(!match)continue
       const remainder=row.slice(match[0].length)
-      if(!/^[\\d(−+\\-]/.test(remainder))continue
-      const tokens=remainder.match(/\\(\\s*[\\d,]+(?:\\.\\d+)?\\s*\\)|[−+\\-]?[\\d,]+(?:\\.\\d+)?/g)??[]
+      if(!/^[\d(−+\-]/.test(remainder))continue
+      const tokens=remainder.match(/\(\s*[\\d,]+(?:\.\d+)?\s*\)|[−+\-]?[\\d,]+(?:\\.\\d+)?/g)??[]
       for(const token of tokens.slice(0,4)){
-        let value=Number(token.replace(/[,\\s)]/g,"").replace(/[−(]/g,"-"))
-        if(/\\bloss\\b|\\bused in\\b/i.test(match[0])&&value>0)value=-value
+        let value=Number(token.replace(/[,\s)]/g,"").replace(/[−(]/g,"-"))
+        if(/\bloss\b|\bused in\b/i.test(match[0])&&value>0)value=-value
         if(!Number.isFinite(value))continue
         const list=result[name]??=[]
         const excerpt=ocrConfidence===undefined?row.slice(0,220):`[OCR confidence ${Math.round(ocrConfidence)}%] ${row.slice(0,190)}`
@@ -84,7 +84,7 @@ export async function extractReport(file:File,progress:(done:number,total:number
       }
       const pageLines=[...rows].sort(([a],[b])=>b-a).map(([,row])=>row.sort((a,b)=>a.x-b.x).map(item=>item.text).join(" ").trim()).filter(Boolean)
       lines.push(...pageLines.map(text=>({page:pageNo,text})))
-      const nativeText=pageLines.join(" ").replace(/\\s/g,"")
+      const nativeText=pageLines.join(" ").replace(/\s/g,"")
       if(nativeText.length<35){
         if(!ocrWorker)ocrWorker=await createEnglishOcrWorker()
         const viewport=page.getViewport({scale:2})
@@ -95,7 +95,7 @@ export async function extractReport(file:File,progress:(done:number,total:number
         await page.render({canvas,canvasContext:context,viewport}).promise
         const recognized=await ocrWorker.recognize(canvas)
         const confidence=recognized.data.confidence
-        const ocrLines=recognized.data.text.split(/\\r?\\n/).map(text=>text.trim()).filter(Boolean)
+        const ocrLines=recognized.data.text.split(/\r?\n/).map(text=>text.trim()).filter(Boolean)
         lines.push(...ocrLines.map(text=>({page:pageNo,text,ocrConfidence:confidence})))
         canvas.width=0;canvas.height=0
       }
