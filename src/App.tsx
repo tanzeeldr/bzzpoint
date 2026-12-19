@@ -183,9 +183,9 @@ function Home({research,open,launch}:{research:Research;open:(route:string)=>voi
       </div>
     </section>
     <div className="grid gap-4 lg:grid-cols-3">
-      <Section title="01 · Define your research" description="Create a project around a company, sector or investment question."/>
-      <Section title="02 · Verify disclosures" description="Upload annual reports and review extracted figures against their original sources."/>
-      <Section title="03 · Build your thesis" description="Analyse statements, ratios, trends and valuation assumptions before documenting conclusions."/>
+      <article className={card+" p-4"}><h2 className="text-sm font-bold">01 · Define your research</h2><p className="mt-1 text-sm text-muted">Create a project around a company, sector or investment question.</p></article>
+      <article className={card+" p-4"}><h2 className="text-sm font-bold">02 · Verify disclosures</h2><p className="mt-1 text-sm text-muted">Upload annual reports and review extracted figures against their original sources.</p></article>
+      <article className={card+" p-4"}><h2 className="text-sm font-bold">03 · Build your thesis</h2><p className="mt-1 text-sm text-muted">Analyse statements, ratios, trends and valuation assumptions before documenting conclusions.</p></article>
     </div>
     <Section title="Your workspace is ready" description="Start with a research project. You can add PSX-listed companies and reports as your work develops."><div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-xl text-sm text-muted">Your research library will appear here once you create your first project.</p><button className={primary} onClick={()=>open("create")}><Icon name="plus" size={17}/> Create Research Project</button></div></Section>
   </div>
