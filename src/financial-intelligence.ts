@@ -126,3 +126,55 @@ export function comparisonCompatibility(companies: { currency: string; basis: st
     mixedPreview: previewMixed,
   }
 }
+
+export const canonicalFinancialAliases: Record<string, string[]> = {
+  "Revenue": ["revenue", "net sales", "sales revenue", "turnover", "total income from operations"],
+  "Cost of Sales": ["cost of sales", "cost of goods sold", "cost of revenue", "direct costs"],
+  "Gross Profit": ["gross profit", "gross income"],
+  "Operating Profit": ["operating profit", "operating income", "profit from operations", "ebit"],
+  "Net Profit": ["net profit", "profit after tax", "profit for the year", "net income", "profit attributable to owners"],
+  "Cash": ["cash", "cash and cash equivalents", "cash equivalents"],
+  "Receivables": ["trade receivables", "trade and other receivables", "accounts receivable", "receivables"],
+  "Inventory": ["inventory", "inventories", "stock"],
+  "Current Assets": ["current assets", "total current assets"],
+  "Total Assets": ["total assets", "assets total"],
+  "Current Liabilities": ["current liabilities", "total current liabilities"],
+  "Total Liabilities": ["total liabilities", "liabilities total"],
+  "Debt": ["borrowings", "total borrowings", "interest-bearing debt", "financial debt", "loans and borrowings"],
+  "Equity": ["total equity", "shareholders equity", "shareholders' equity", "total shareholders funds", "equity attributable to owners"],
+  "Operating Cash Flow": ["net cash from operating activities", "cash generated from operations", "operating cash flow", "net cash generated from operating activities"],
+  "Capital Expenditure": ["capital expenditure", "additions to property plant and equipment", "purchase of property plant and equipment", "purchase of fixed assets"],
+  "Interest Expense": ["finance costs", "finance cost", "interest expense", "borrowing costs"],
+}
+
+const normalizeFinancialLabel = (label: string) =>
+  label.toLowerCase().normalize("NFKC").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ")
+
+export function standardizeFinancialFigures(source: Record<string, number>) {
+  const aliases = new Map<string, string>()
+  for (const [canonical, names] of Object.entries(canonicalFinancialAliases)) {
+    aliases.set(normalizeFinancialLabel(canonical), canonical)
+    for (const name of names) aliases.set(normalizeFinancialLabel(name), canonical)
+  }
+  const figures: Record<string, number> = {}
+  const unmapped: string[] = []
+  const conflicts: { canonical: string; sourceLabels: string[] }[] = []
+  const sources: Record<string, string[]> = {}
+  for (const [label, value] of Object.entries(source)) {
+    if (!Number.isFinite(value)) {
+      unmapped.push(label)
+      continue
+    }
+    const canonical = aliases.get(normalizeFinancialLabel(label))
+    if (!canonical) {
+      unmapped.push(label)
+      continue
+    }
+    sources[canonical] = [...(sources[canonical] ?? []), label]
+    if (figures[canonical] === undefined) figures[canonical] = value
+  }
+  for (const [canonical, sourceLabels] of Object.entries(sources)) {
+    if (sourceLabels.length > 1) conflicts.push({ canonical, sourceLabels })
+  }
+  return { figures, unmapped, conflicts }
+}
