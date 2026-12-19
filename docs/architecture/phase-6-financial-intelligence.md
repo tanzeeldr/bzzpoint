@@ -78,3 +78,24 @@ The application analysis path continues to obtain figures through the existing a
 - Comparative analysis hardening for fiscal-year mismatch and reporting-period alignment.
 
 Do not describe the complete financial intelligence platform as production-finished until these follow-on items are implemented and tested.
+
+
+## Increment 2 — statement normalization and comparison safeguards
+
+The next Phase 6 increment adds reusable domain helpers in `src/financial-intelligence.ts`:
+
+- **Average-balance return calculation:** `calculateReturnOnAverageBalance` calculates numerator ÷ average opening/closing balance × 100. It requires both opening and closing balances and intentionally does not silently substitute closing balances. It returns explicit missing, invalid, zero-denominator and unusual-base statuses.
+- **Financial statement label normalization:** `standardizeFinancialFigures` maps a conservative set of common issuer labels and aliases to canonical line-item names. It returns unmapped labels and alias collisions separately. It does not overwrite source disclosures or resolve conflicting duplicate aliases automatically; callers must review conflicts.
+- **Comparison safeguards:** compatibility now includes reporting period in addition to currency, accounting basis and illustrative-versus-verified source status. Comparative charts are paused when the selected companies do not share a common fiscal period.
+
+### Normalization safety
+
+Line-item aliases are intentionally conservative. A mapped label is a candidate classification, not proof that two accounting presentations are economically identical. Ambiguous or sector-specific labels should remain unmapped for human review. Original source labels and page evidence must be retained alongside canonical mappings in future normalized persistence.
+
+### Additional acceptance checks
+
+11. Average-balance return requires opening and closing values and does not silently fall back to closing balance.
+12. Average-balance zero denominator produces no numeric result.
+13. Canonical mapping returns unknown labels separately.
+14. Multiple source labels mapping to one canonical metric are surfaced as conflicts rather than silently summed or overwritten.
+15. Comparative analysis must not overlay companies with different currencies, reporting bases, source trust classes or fiscal periods.
