@@ -45,8 +45,8 @@ function verifiedReports(company: ExportCompany) {
 
 function csvText(value: unknown): string {
   let text = value == null ? "" : String(value)
-  if (/^\\s*[=+@-]/.test(text)) text = `'${text}`
-  return `"${text.replace(/"/g, '""')}"`
+  if (/^[\s\u0000-\u001f]*[=+\-@]/.test(text)) text = "'" + text
+  return '"' + text.replace(/"/g, '""') + '"'
 }
 
 function csvNumber(value: unknown): string {
@@ -54,7 +54,7 @@ function csvNumber(value: unknown): string {
 }
 
 function periodLabel(report: ExportReport): string {
-  if (report.periodStart && report.periodEnd) return `${report.periodStart} to ${report.periodEnd}`
+  if (report.periodStart && report.periodEnd) return report.periodStart + " to " + report.periodEnd
   return report.year
 }
 
@@ -79,10 +79,10 @@ export function serializeProjectCsv(project: ExportProject, companies: ExportCom
       }
     }
   }
-  const content = "\\uFEFF" + rows.map(row => row.map((value, index) =>
+  const content = String.fromCharCode(0xfeff) + rows.map(row => row.map((value, index) =>
     index === 11 || index === 12 ? csvNumber(value) : csvText(value)
-  ).join(",")).join("\\r\\n")
-  return { filename: `${safeFilename(project.name)}-verified-financials.csv`, mimeType: "text/csv;charset=utf-8", content }
+  ).join(",")).join("\r\n")
+  return { filename: safeFilename(project.name) + "-verified-financials.csv", mimeType: "text/csv;charset=utf-8", content }
 }
 
 export function serializeProjectJson(project: ExportProject, companies: ExportCompany[], exportedAt = new Date().toISOString()): ProjectExport {
@@ -126,7 +126,7 @@ export function serializeProjectJson(project: ExportProject, companies: ExportCo
     },
   }
   return {
-    filename: `${safeFilename(project.name)}-research.json`,
+    filename: safeFilename(project.name) + "-research.json",
     mimeType: "application/json;charset=utf-8",
     content: JSON.stringify(payload, null, 2),
   }

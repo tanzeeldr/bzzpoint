@@ -19,7 +19,9 @@ const company = {
 test("CSV exports only approved non-preview financial figures with provenance", () => {
   const file = serializeProjectCsv(project, [company])
   assert.equal(file.mimeType, "text/csv;charset=utf-8")
-  assert.match(file.filename, /^psx-research-cement-verified-financials\\.csv$/)
+  assert.match(file.filename, /^psx-research-cement-verified-financials\.csv$/)
+  assert.equal(file.content.charCodeAt(0), 0xfeff)
+  assert.ok(file.content.includes("\r\n"))
   assert.match(file.content, /Example Cement/)
   assert.match(file.content, /Revenue/)
   assert.match(file.content, /2025-01-01 to 2025-12-31/)
@@ -28,9 +30,9 @@ test("CSV exports only approved non-preview financial figures with provenance", 
 })
 
 test("CSV text cells are escaped and protected from spreadsheet formula injection", () => {
-  const risky = { ...company, name: '=HYPERLINK("https://bad.example","open")', reports: [company.reports[0]] }
+  const risky = { ...company, name: ' \t=HYPERLINK("https://bad.example","open")', reports: [company.reports[0]] }
   const file = serializeProjectCsv(project, [risky])
-  assert.ok(file.content.includes(`"'=HYPERLINK(""https://bad.example"",""open"")"`))
+  assert.ok(file.content.includes("\"' \t=HYPERLINK(\"\"https://bad.example\"\",\"\"open\"\")\""))
 })
 
 test("CSV keeps financial negatives numeric and not formula-prefixed", () => {
@@ -62,5 +64,5 @@ test("export builder selects the requested format deterministically", () => {
   const json = buildProjectExport(project, [company], "json", "2026-12-20T00:00:00.000Z")
   const csv = buildProjectExport(project, [company], "csv")
   assert.equal(JSON.parse(json.content).exportedAt, "2026-12-20T00:00:00.000Z")
-  assert.match(csv.filename, /\\.csv$/)
+  assert.match(csv.filename, /\.csv$/)
 })
