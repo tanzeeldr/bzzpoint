@@ -35,7 +35,7 @@ export function MarketDataWorkspace({company,update}:Props){
  const recent=[...records].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20)
  return <div className="space-y-4">
   <Section title="Company market data" description="Import your own licensed or otherwise authorized end-of-day price history. This does not connect to a live market feed.">
-   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[[ "Latest close",summary?.latest.close," PKR"],["Daily change",summary?.changePercent,"%"],["Year high",summary?.yearHigh," PKR"],["Year low",summary?.yearLow," PKR"]].map(([label,value,unit])=><article key={String(label)} className={card+" p-3"}><p className="text-xs font-semibold text-muted">{label}</p><p className="mt-1 text-xl font-bold">{typeof value==="number"?fmt(value,String(unit)):"—"}</p></article>)}</div>
+   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[[ "Latest close",summary?.latest.close," "+company.currency],["Daily change",summary?.changePercent,"%"],["Year high",summary?.yearHigh," "+company.currency],["Year low",summary?.yearLow," "+company.currency]].map(([label,value,unit])=><article key={String(label)} className={card+" p-3"}><p className="text-xs font-semibold text-muted">{label}</p><p className="mt-1 text-xl font-bold">{typeof value==="number"?fmt(value,String(unit)):"—"}</p></article>)}</div>
    <p className="text-xs text-muted">{summary?summary.observations+" observations · Latest: "+summary.latest.date+" · Source: "+summary.latest.sourceName:"No market observations imported yet."}</p>
   </Section>
   <Section title="Import historical OHLCV data" description="CSV columns required: date, open, high, low, close, volume. Dates must be YYYY-MM-DD. Maximum 5,000 rows and 5 MiB.">
