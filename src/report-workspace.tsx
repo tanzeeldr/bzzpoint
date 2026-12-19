@@ -15,7 +15,7 @@ export const yearValid=(value:string)=>/^\d{4}$/.test(value)&&+value>=1900&&+val
 export const newReports=(files:File[])=>files.filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf")).map(f=>{
   const key=id()
   selectedFiles.set(key,f)
-  return {id:key,name:f.name,year:f.name.match(/20\d{2}/g)?.at(-1)??"",stage:0}
+  return {id:key,name:f.name,year:f.name.match(/20\d{2}/g)?.at(-1)??"",periodType:"annual" as const,stage:0}
 })
 const scales:Record<string,number>={Units:1e-6,Thousands:1e-3,Millions:1,Billions:1e3}
 const stateLabel=(r:Report)=>r.stage===7?"Superseded":approved(r)?"Approved":r.id.startsWith("sample-")&&r.stage===6?"Illustrative":r.stage===4?"Needs review":r.stage===-1?"Retry needed":"Ready to process"
