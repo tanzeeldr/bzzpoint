@@ -17,7 +17,7 @@ const sha256=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors})
  if(req.method!=="POST")return json({error:"Method not allowed"},405)
- const token=(req.headers.get("Authorization")??"").replace(/^Bearer\\s+/i,"")
+ const token=(req.headers.get("Authorization")??"").replace(/^Bearer\s+/i,"")
  if(!token)return json({error:"Authentication is required."},401)
  const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
  if(!url||!serviceKey)return json({error:"Calculation service is not configured."},500)
