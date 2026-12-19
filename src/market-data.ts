@@ -33,11 +33,14 @@ export function parseMarketDataCsv(source:string):{records:ParsedMarketBar[];err
  if(rows.length-1>5000)return {records:[],errors:["CSV exceeds the 5,000-row import limit."]}
  for(const row of rows.slice(1)){
   const get=(name:string)=>row.cells[indexes[name]]??""
-  const date=get("date"),nums=Object.fromEntries(["open","high","low","close","volume"].map(name=>[name,Number(get(name))]))
+  const date=get("date"),raw=Object.fromEntries(["open","high","low","close","volume"].map(name=>[name,get(name)]))
+  if(row.cells.length!==headers.length){errors.push("Line "+row.line+": column count does not match the header.");continue}
+  if(Object.values(raw).some(value=>value.trim()==="")){errors.push("Line "+row.line+": every OHLCV field is required.");continue}
+  const nums=Object.fromEntries(Object.entries(raw).map(([name,value])=>[name,Number(value)]))
   if(!dateOk(date)){errors.push("Line "+row.line+": date must use a valid YYYY-MM-DD value.");continue}
   if(seen.has(date)){errors.push("Line "+row.line+": duplicate trading date "+date+".");continue}
   seen.add(date)
-  if(Object.values(nums).some(v=>get(Object.keys(nums).find(k=>nums[k as keyof typeof nums]===v)??"")!==""&&!Number.isFinite(v))){errors.push("Line "+row.line+": prices and volume must be finite numbers.");continue}
+  if(Object.values(nums).some(v=>!Number.isFinite(v))){errors.push("Line "+row.line+": prices and volume must be finite numbers.");continue}
   const {open,high,low,close,volume}=nums as Record<string,number>
   if(![open,high,low,close,volume].every(Number.isFinite)||[open,high,low,close,volume].some(v=>v<0)||volume<0||high<Math.max(open,close,low)||low>Math.min(open,close,high)){
    errors.push("Line "+row.line+": invalid OHLCV values; prices/volume cannot be negative and high/low must contain open and close.");continue
@@ -46,7 +49,6 @@ export function parseMarketDataCsv(source:string):{records:ParsedMarketBar[];err
  }
  return {records,errors}
 }
-export function latestMarketBar(records:MarketBar[]){return [...records].sort((a,b)=>b.date.localeCompare(a.date))[0]}
 export function marketSummary(records:MarketBar[]){
  const ordered=[...records].sort((a,b)=>a.date.localeCompare(b.date))
  if(!ordered.length)return undefined
