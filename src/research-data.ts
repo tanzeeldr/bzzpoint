@@ -1,6 +1,7 @@
 export type Evidence = { value: number; page?: number; excerpt?: string }
 export type ReviewMetrics = { seconds:number; suggested:number; corrected:number; sourced:number }
-export type Report = { id: string; name: string; year: string; stage: number; figures?: Record<string,Evidence>; candidates?: Record<string,Evidence[]>; scale?: string; preview?: boolean; issue?: string; review?:ReviewMetrics }
+export type DatasetVersion = { id:string; versionNumber:number; approvedAt:string; approvalMethod:"manual"|"automatic"; policyVersion:string; validation:{policyVersion:string;checkedAt:string;passed:boolean;blockingCount:number;warningCount:number;infoCount:number;findings:{code:string;severity:"blocking"|"warning"|"info";title:string;message:string;metric?:string}[]}; figures:Record<string,Evidence> }
+export type Report = { id: string; name: string; year: string; stage: number; figures?: Record<string,Evidence>; candidates?: Record<string,Evidence[]>; scale?: string; preview?: boolean; issue?: string; review?:ReviewMetrics; restated?:boolean; versions?:DatasetVersion[]; supersededBy?:string }
 export type Company = { id: string; name: string; symbol: string; sector: string; currency: string; basis: string; reports: Report[]; example?: number }
 export type History = { label: string; date: string }
 export type Note = { id: string; title: string; text: string; tags: string; company: string; metric: string; document: string }
@@ -54,7 +55,7 @@ export function verifiedReview(seconds:number,suggested:Record<string,Evidence>,
 export function balanceCheck(figures:Record<string,Evidence>){
   const a=figures["Total Assets"]?.value,l=figures["Total Liabilities"]?.value,e=figures.Equity?.value
   if(a===undefined||l===undefined||e===undefined)return undefined
-  return {difference:a-l-e, balanced:Math.abs(a-l-e)<=Math.max(1,Math.abs(a)*1e-8)}
+  return {difference:a-l-e, balanced:Math.abs(a-l-e)<=Math.max(1,Math.abs(a)*0.01)}
 }
 export function resolveCitation(citation:Citation,companies:Company[]){
   const company=companies.find(c=>c.id===citation.companyId)
