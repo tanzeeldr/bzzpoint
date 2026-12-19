@@ -48,9 +48,9 @@ export function RatioAnalysis({company,values,source,openReports}:{company:Compa
   const years=analysisYears([company])
   const points=years.map(year=>ratioValue(current,values(company,year)))
   const available=points.filter((n):n is number=>n!==undefined)
+  const latestIndex=points.reduce<number>((last,v,i)=>v===undefined?last:i,-1)
   const latestYear=years[latestIndex]
   const latestCalculation=latestYear===undefined?undefined:calculateRatio(current,values(company,latestYear))
-  const latestIndex=points.reduce<number>((last,v,i)=>v===undefined?last:i,-1)
   const avg=(window:number)=>latestIndex+1>=window&&points.slice(latestIndex-window+1,latestIndex+1).every(v=>v!==undefined)?points.slice(latestIndex-window+1,latestIndex+1).reduce<number>((sum,v)=>sum+v!,0)/window:undefined
   const stats=[["Latest",points[latestIndex]],["Previous year",points[latestIndex-1]],["5-year average",avg(5)],["10-year average",avg(10)],["Highest",available.length?Math.max(...available):undefined],["Lowest",available.length?Math.min(...available):undefined]] as const
   if(!years.length)return <Section title="Ratio Analysis"><Empty icon="ratio" title="No approved financial figures" description="Verify an annual report to calculate ratios from the available inputs." action={<button className={primary} onClick={openReports}>Go to reports <Icon name="arrow" size={16}/></button>}/></Section>
