@@ -25,3 +25,4 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno check supabase/functions/calculate-financials/index.ts
+      - run: deno check supabase/functions/openfigi-mapping/index.ts
