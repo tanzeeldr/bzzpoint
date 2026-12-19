@@ -82,10 +82,10 @@ function ProjectForm({project,onSubmit,cancel}:{project?:Project;onSubmit:(data:
 
 function CompanyForm({available,company,submit,attach}:{available:Company[];company?:Company;submit:(data:Company)=>void;attach:(id:string)=>void}){
   const [useExisting,setUseExisting]=useState(false),[existing,setExisting]=useState("")
-  const [draft,setDraft]=useState<Company>(()=>company??{id:id(),name:"",symbol:"",sector:"",currency:"PKR",basis:"Consolidated",reports:[]})
+  const [draft,setDraft]=useState<Company>(()=>company??{id:id(),name:"",symbol:"",sector:"",currency:"PKR",basis:"Consolidated",reports:[],exchange:""})
   const [error,setError]=useState("")
   const auth=useProgressiveAuth()
-  const [exchangeCode,setExchangeCode]=useState("")
+  const [exchangeCode,setExchangeCode]=useState(company?.exchange??"")
   const [lookupBusy,setLookupBusy]=useState(false)
   const [lookupError,setLookupError]=useState("")
   const [matches,setMatches]=useState<OpenFigiMatch[]>([])
@@ -98,7 +98,7 @@ function CompanyForm({available,company,submit,attach}:{available:Company[];comp
     finally{setLookupBusy(false)}
   }
   function chooseMatch(match:OpenFigiMatch){
-    setDraft(old=>({...old,name:match.name||old.name,symbol:match.ticker||old.symbol,sector:match.marketSector||old.sector}))
+    setDraft(old=>({...old,name:match.name||old.name,symbol:match.ticker||old.symbol,exchange:match.exchangeCode||old.exchange,figi:match.figi||old.figi,compositeFigi:match.compositeFigi||old.compositeFigi,shareClassFigi:match.shareClassFigi||old.shareClassFigi}))
     setExchangeCode(match.exchangeCode);setMatches([]);setLookupError("")
   }
   function save(e:FormEvent){e.preventDefault();if(!draft.name.trim()||!draft.symbol.trim())return;if(draft.reports.some(r=>r.year&&!yearValid(r.year))){setError("Enter a valid four-digit reporting year, or leave it blank until review.");return}const normalized=draft.name.trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g," ").trim();const possibleDuplicate=available.find(c=>c.id!==draft.id&&c.name.trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g," ").trim()===normalized);if(possibleDuplicate){setError("A company with this normalized name already exists. Link the existing company instead of creating a duplicate.");setUseExisting(true);setExisting(possibleDuplicate.id);return}submit({...draft,name:draft.name.trim(),symbol:draft.symbol.trim().toUpperCase()})}
