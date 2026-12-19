@@ -1,0 +1,31 @@
+# BizPoint — Research Platform Expansion (Phases 7–12)
+
+## External integration: OpenFIGI
+BizPoint now includes an authenticated OpenFIGI ticker-to-security mapping integration. The browser calls the BizPoint Supabase Edge Function; the function validates the user Supabase access token and proxies the public OpenFIGI v3 mapping endpoint. No OpenFIGI API key is required for the basic mapping endpoint. Requests are rate-limited by the provider. The user must select the correct returned listing; a ticker may map to multiple securities or exchanges.
+
+The lookup is an identity-resolution aid, not a quote or valuation feed. FIGI identifiers are retained in the current company research draft. OpenFIGI data must not be presented as audited financial disclosure. The Edge Function must be deployed after the migration/configuration changes are applied.
+
+## Phase 7 — Research workspace
+Existing project notes, thesis sections, conclusions and source citations remain available in the client workspace. This migration adds append-only note revision snapshots and source-linked annotations as normalized database foundations. Full normalized note/thesis/conclusion CRUD and cross-device synchronization remain outstanding.
+
+## Phase 8 — Security and production readiness
+The new tables are RLS-enabled and use owner-scoped policies. External mapping calls require an authenticated session. No provider secret is placed in the browser. Production acceptance is not complete until all outstanding migrations are applied, policy behavior is tested with separate accounts, function JWT handling is tested, and storage cleanup/backup/monitoring are exercised.
+
+## Phase 9 — Advanced financial analytics
+The schema adds timestamped external market-data observations as a separate data class from disclosed financial figures. No market quote provider, FX conversion, sector normalization, segment model or anomaly detector is activated by this migration. Those require source coverage, licensing review and explicit period/currency treatment.
+
+## Phase 10 — AI research assistant
+No generative model provider is wired in this increment. Any future assistant must ground claims in approved dataset versions and page evidence, cite each material claim, distinguish disclosed facts from calculations and model interpretation, and abstain when evidence is missing. Provider keys must remain server-side and cost controls must be enforced.
+
+## Phase 11 — Collaboration and research intelligence
+The migration adds watchlists, saved comparisons, annotations, alert rules/events and activity-event foundations. Real-time collaboration, comments/mentions, team membership/role management and notification delivery remain outstanding.
+
+## Phase 12 — Product maturity and ecosystem
+The migration adds export-job, alert and activity foundations. Actual export workers, download signing, watchlist monitoring schedules, notification delivery, API access controls, billing and subscription enforcement remain outstanding.
+
+## Database migration order
+After the earlier Phase 2, Phase 3, Phase 4, Phase 5 and Phase 6 migrations, apply:
+- 20261220000300_phase6_calculation_persistence.sql
+- 20261220000400_research_platform_expansion.sql
+
+The Supabase project must also deploy calculate-financials and openfigi-mapping. The repository CI type-checks both Edge Functions. This code change does not apply SQL to the user Supabase project or deploy Edge Functions by itself.
