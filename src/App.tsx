@@ -13,6 +13,7 @@ import { downloadProjectExport } from "./research-export"
 import { restoreNoteRevision, saveNoteRevision } from "./note-revisions"
 import { ValuationWorkspace } from "./valuation-workspace"
 import { MarketDataWorkspace } from "./market-data-workspace"
+import { WatchlistWorkspace } from "./watchlist-workspace"
 
 const storageKey="bizpoint-research-preview-v1"
 const emptyResearch:Research={projects:[],companies:[]}
@@ -24,10 +25,10 @@ const getRoute=()=>location.hash.slice(1)||"home"
 const nav = [
   ["WORKSPACE", [["home","Home","home"],["research","My Research","folder"]]],
   ["ASSET RESEARCH", [["companies","Companies","building"],["commodities","Commodities","statement"],["digital-assets","Digital Assets","target"],["real-estate","Real Estate","building"]]],
-  ["RESEARCH TOOLS", [["analysis","Financial Analysis","statement"],["compare","Comparative Analysis","compare"],["notes","Research Notes","note"],["thesis","Investment Thesis","target"]]],
+  ["RESEARCH TOOLS", [["analysis","Financial Analysis","statement"],["watchlist","Watchlist & Alerts","target"],["compare","Comparative Analysis","compare"],["notes","Research Notes","note"],["thesis","Investment Thesis","target"]]],
   ["RESOURCES", [["methodologies","Methodologies","book"],["settings","Settings","settings"]]],
 ] as const
-const navLabels:Record<string,string>={home:"Research home",research:"My Research",companies:"Companies",commodities:"Commodities", "digital-assets":"Digital Assets","real-estate":"Real Estate",analysis:"Financial Analysis",compare:"Comparative Analysis",notes:"Research Notes",thesis:"Investment Thesis",methodologies:"Methodologies",settings:"Settings",profile:"Profile",create:"New research project",login:"Prototype sign-in"}
+const navLabels:Record<string,string>={home:"Research home",research:"My Research",companies:"Companies",commodities:"Commodities", "digital-assets":"Digital Assets","real-estate":"Real Estate",analysis:"Financial Analysis",compare:"Comparative Analysis",notes:"Research Notes",thesis:"Investment Thesis",methodologies:"Methodologies",settings:"Settings",watchlist:"Watchlist & Alerts",profile:"Profile",create:"New research project",login:"Prototype sign-in"}
 const reportInput="application/pdf,.pdf"
 const recentRoute=(route:string)=>route.startsWith("project/")&&!route.includes("/add")&&!route.includes("/edit")
 
@@ -329,6 +330,7 @@ export default function App(){
   if(route==="home")content=<Home research={research} open={open} launch={launch} launchPilot={launchPilot} quick={(name,description,c,reports)=>createProject({name,description,category:categories[0],tags:""},c,reports)}/>
   else if(route==="create"||project&&projectView==="edit")content=<div className={roomy}><Heading eyebrow="My Research" title={project?"Edit research project":"Create Research Project"} description="Define the scope of your research. You can organize companies and annual reports after creation."/><Section title="Project details"><ProjectForm key={project?.id??"new"} project={project} onSubmit={data=>{if(project){updateProject(project.id,data,"Project details updated");open(`project/${project.id}`)}else createProject(data)}} cancel={()=>open(project?`project/${project.id}`:"home")}/></Section></div>
   else if(route==="research")content=<div className={roomy}><Heading title="My Research" description="Manage your research projects, track progress, and return to your work." actions={newButton}/><Section title="Research projects" action={<button className={button} onClick={launch}>Open illustrative project</button>}><ProjectList items={research.projects} companies={research.companies} open={open} create={()=>open("create")}/></Section></div>
+  else if(route==="watchlist")content=<div className={roomy}><Heading title="Watchlist & Alerts" description="Track PSX companies and evaluate threshold rules against your latest research data."/><WatchlistWorkspace research={research} onChange={next=>mutate(()=>next)}/></div>
   else if(route==="companies"||route==="analysis")content=<div className={roomy}><Heading title={navLabels[route]} description="Access companies already linked to your research. Financial datasets can be shared across projects." actions={newButton}/><Section title="Company library"><CompanyList companies={research.companies} open={c=>{const p=research.projects.find(p=>p.companies.includes(c.id));if(p)open(companyPath(p.id,c.id,route==="analysis"?"Financial Statements":"Overview"))}}/></Section></div>
   else if(route==="commodities")content=<div className={roomy}><ComingSoon title="Commodities" description="Independent research into physical commodity markets, their price formation and the fundamental forces behind supply, demand and inventory cycles." focus={["Supply and demand balances","Production, consumption and trade flows","Inventory levels and stock changes","Futures curves, seasonality and price drivers","Cost curves and geopolitical risk"]}/></div>
   else if(route==="digital-assets")content=<div className={roomy}><ComingSoon title="Digital Assets" description="A dedicated research environment for cryptoassets, tokens and blockchain networks, grounded in protocol fundamentals and transparent on-chain evidence." focus={["Token supply, emissions and tokenomics","On-chain activity and network adoption","Protocol revenue and fee economics","Liquidity, ownership and concentration","Governance, security and regulatory risks"]}/></div>

@@ -1,0 +1,7 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import {evaluateAlert,currentAlertValue} from "../src/watchlist.ts"
+const company={id:"c1",name:"Example",symbol:"EX",sector:"Cement",currency:"PKR",basis:"Consolidated",reports:[{id:"r1",name:"FY2025",year:"2025",stage:6,figures:{Revenue:{value:1000},"Net Profit":{value:100},"Operating Cash Flow":{value:140}}}],marketData:[{date:"2026-01-02",open:10,high:12,low:9,close:11,volume:100,currency:"PKR",sourceName:"Vendor",importedAt:"2026-01-03T00:00:00Z"}]}
+test("watchlist alert reads latest approved statements and market observations",()=>{assert.equal(currentAlertValue(company,"Revenue"),1000);assert.equal(currentAlertValue(company,"Net Profit Margin"),10);assert.equal(currentAlertValue(company,"Market Price"),11)})
+test("threshold alerts compare above/below without inventing missing values",()=>{assert.equal(evaluateAlert({metric:"Revenue",condition:"above",threshold:900},company).matched,true);assert.equal(evaluateAlert({metric:"Market Price",condition:"below",threshold:10},company).matched,false);assert.equal(evaluateAlert({metric:"Net Profit",condition:"above",threshold:1000},company).matched,false)})
+test("watchlist alerts ignore missing or unapproved data",()=>{const noData={...company,reports:[{...company.reports[0],stage:4}],marketData:[]};assert.equal(evaluateAlert({metric:"Revenue",condition:"above",threshold:1},noData).matched,undefined);assert.equal(evaluateAlert({metric:"Market Price",condition:"above",threshold:1},noData).value,undefined)})
