@@ -1,4 +1,5 @@
 import { calculateRatio } from "./financial-intelligence"
+import type { ValuationInputs } from "./valuation"
 
 export type Evidence = { value: number; page?: number; excerpt?: string }
 export type ReviewMetrics = { seconds:number; suggested:number; corrected:number; sourced:number }
@@ -10,7 +11,7 @@ export type NoteRevision = { id: string; createdAt: string; title: string; text:
 export type Note = { id: string; title: string; text: string; tags: string; company: string; metric: string; document: string; revisions?: NoteRevision[] }
 export type Citation = { companyId:string; reportId:string; metric:string; page:number; value:number }
 export type Conclusion = { id:string; text:string; citations:Citation[] }
-export type Project = { id: string; name: string; description: string; category: string; tags: string; companies: string[]; notes: Note[]; thesis: Record<string, string>; updated: string; history: History[]; demo?: boolean; pilot?:boolean; conclusions?:Conclusion[] }
+export type Project = { valuations?: Record<string,ValuationInputs>; id: string; name: string; description: string; category: string; tags: string; companies: string[]; notes: Note[]; thesis: Record<string, string>; updated: string; history: History[]; demo?: boolean; pilot?:boolean; conclusions?:Conclusion[] }
 export type Research = { projects: Project[]; companies: Company[]; overrides?: Record<string,number>; resume?: string; profile?: { name: string; email: string; countryCode?: string; notifications: boolean } }
 export const id = () => crypto.randomUUID()
 export const categories = ["Industry Analysis", "Comparative Company Research", "Individual Company Research", "Investment Research", "Custom Research"]

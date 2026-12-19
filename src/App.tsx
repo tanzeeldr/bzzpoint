@@ -11,6 +11,7 @@ import { Conclusions, PilotProgress } from "./pilot-workspace"
 import { lookupOpenFigi, type OpenFigiMatch } from "./openfigi"
 import { downloadProjectExport } from "./research-export"
 import { restoreNoteRevision, saveNoteRevision } from "./note-revisions"
+import { ValuationWorkspace } from "./valuation-workspace"
 
 const storageKey="bizpoint-research-preview-v1"
 const emptyResearch:Research={projects:[],companies:[]}
@@ -352,7 +353,7 @@ export default function App(){
       else if(module==="Ratio Analysis")body=<RatioAnalysis key={company.id} {...p} openReports={()=>go("Documents")}/>
       else if(module==="Trend Analysis")body=<HistoryAnalysis key={company.id} companies={[company]} values={values} source={setSource}/>
       else if(module==="Research Notes")body=<Notes key={`${project.id}-${company.id}`} project={project} company={company} companies={linked} onChange={(notes,label)=>updateProject(project.id,{notes},label)}/>
-      else if(module==="Valuation")body=<Section title="Valuation" description="Coming soon · Model assumptions will be independent of reported data."><ul className="grid gap-2 sm:grid-cols-2">{["Discounted Cash Flow","Dividend Discount Model","P/E Valuation","P/B Valuation","EV/EBITDA","Comparable Company Analysis"].map(m=><li key={m} className="rounded-lg border border-line p-3 text-sm font-semibold">{m}</li>)}</ul></Section>
+      else if(module==="Valuation")body=<ValuationWorkspace key={company.id} company={company} assumptions={project.valuations?.[company.id]} onChange={valuation=>updateProject(project.id,{valuations:{...project.valuations,[company.id]:valuation}},"Valuation assumptions updated")}/>
       else if(module==="Investment Intelligence")body=<InvestmentIntelligence key={company.id} {...p} openReports={()=>go("Documents")}/>
       else if(["Cost & Economics","Operational Analysis","Earnings Quality"].includes(module))body=<ExtraAnalysis module={module} {...p}/>
       else body=<><Summary items={[["Reporting period",reportingPeriod([company])],["Reports selected",String(reportCount)],["Pending verification",String(pending)],["Latest approved year",latest?.toString()??"Not available"]]}/>{latest!==undefined?<Section title="Performance at a glance" description={`${company.example!==undefined?"Illustrative ":""}FY ${latest} · ${company.currency} millions`}><Summary items={["Revenue","Operating Profit","Net Profit","Operating Cash Flow"].map(key=>[key,fmt(values(company,latest)?.[key])])}/></Section>:<Section title="Prepare this company for analysis" description="Approve at least one report to populate statements, ratios, and charts."><button className={primary} onClick={()=>go("Documents")}>Open reports <Icon name="arrow" size={16}/></button></Section>}<Section title="Available analysis"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{modules.slice(1).map(m=><button key={m} className={`${button} justify-between text-left`} onClick={()=>go(m)}>{m}<Icon name="next" size={15}/></button>)}</div></Section></>
