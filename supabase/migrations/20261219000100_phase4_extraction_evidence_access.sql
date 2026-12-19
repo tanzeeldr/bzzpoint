@@ -1,6 +1,8 @@
 -- BizPoint Phase 4: secure document evidence and extraction read model.
 -- Worker mutations remain server-only; authenticated clients receive owner-scoped reads.
 
+-- Some lookup indexes already exist from Phase 2. IF NOT EXISTS keeps this
+-- migration safe against those established definitions.
 create index if not exists extraction_jobs_report_created_idx on public.extraction_jobs(report_id, created_at desc);
 create index if not exists extraction_pages_job_page_idx on public.extraction_pages(job_id, page_number);
 create index if not exists extraction_candidates_job_metric_idx on public.extraction_candidates(job_id, metric_code);

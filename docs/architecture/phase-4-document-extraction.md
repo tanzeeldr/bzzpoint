@@ -3,8 +3,12 @@
 ## Scope
 Convert uploaded annual reports into traceable page evidence and reviewable financial candidates. AI output is candidate generation only; it never approves a dataset.
 
-## Secure database foundation
-Migration 007 adds owner-scoped read policies and indexes for reports, documents, extraction jobs, page evidence, candidates, dataset versions and financial figures. It seeds the initial canonical metric dictionary. Worker-owned writes remain denied to browser clients.
+## Verified database foundation
+The migration was checked against the Phase 2 and Phase 3 schema:
+- `companies.owner_contributor_id` and `current_contributor_id()` are introduced in Phase 3.
+- `documents.uploaded_by`, report/job/page/candidate/dataset/figure foreign keys and the metric dictionary columns match the existing schema.
+- Index creation uses `IF NOT EXISTS` where Phase 2 already created equivalent indexes.
+- Authenticated read policies are scoped through the owning company. No browser write policies are added for extraction or dataset records.
 
 ## Processing contract
 1. Register report/document metadata and an idempotent extraction job.
@@ -19,10 +23,10 @@ Migration 007 adds owner-scoped read policies and indexes for reports, documents
 10. Verify deletion and expose cleanup exceptions.
 
 ## Provider and cost policy
-Native text extraction is the first path. OCR and AI are provider adapters, with usage, latency, model version and sanitized errors recorded in processing_usage. No paid provider is silently enabled. Production OCR/AI requires an explicitly configured provider and server-side secrets; never put provider keys in Vite/browser variables. A free-tier provider is not assumed to be permanently free.
+Native text extraction is the first path. OCR and AI are provider adapters, with usage, latency, model version and sanitized errors recorded in `processing_usage`. No paid provider is silently enabled. Production OCR/AI requires an explicitly configured provider and server-side secrets; never put provider keys in Vite/browser variables. A free-tier provider is not assumed to be permanently free.
 
-## Security
-Authenticated clients may read only records belonging to their own company records. Browser clients cannot create or mutate jobs, extraction pages, candidates, dataset approvals or worker usage. Those operations require trusted server-side functions.
+## Current implementation boundary
+This PR is a database/security foundation, not the extraction worker. The current application still parses PDFs locally in the browser and does not yet persist normalized `documents`, `company_reports`, `extraction_jobs`, page evidence or candidates through a trusted server. No server-side OCR/AI provider is configured. Do not apply this migration or mark Phase 4 complete until the worker/runtime, integration, and migration checks are implemented and tested.
 
 ## Acceptance tests
 - Native-text PDF creates page-level text evidence.
@@ -35,6 +39,3 @@ Authenticated clients may read only records belonging to their own company recor
 - User A cannot read User B's report, job, pages, candidates or figures.
 - Source PDF deletion occurs only after evidence verification and is independently confirmed.
 - Cleanup failure remains visible and retryable.
-
-## Explicit boundary
-This migration establishes the secure evidence read model and canonical metric dictionary. It does not deploy a background worker or enable a third-party OCR/AI provider. Those require a trusted runtime and provider credentials/configuration. The current browser-side PDF parser remains a local fallback until the worker is deployed and tested.
