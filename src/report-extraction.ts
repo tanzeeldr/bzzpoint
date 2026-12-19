@@ -1,5 +1,4 @@
 import type { Evidence } from "./research-data"
-import { createEnglishOcrWorker } from "./ocr"
 const aliases:Record<string,string> = {
   "Revenue":"revenue|net revenue|sales|net sales|revenue from contracts with customers|turnover",
   "Cost of Sales":"cost of sales|cost of revenue|cost of goods sold",
@@ -19,9 +18,9 @@ const aliases:Record<string,string> = {
   "Interest Expense":"interest expense|finance cost|finance costs","Materials":"raw materials consumed|raw material consumed","Energy":"fuel and power|power and fuel|energy costs","Employee Costs":"employee costs|salaries, wages and benefits","Depreciation":"depreciation",
 }
 const patterns=Object.entries(aliases).map(([key,labels])=>[key,new RegExp(`^(?:${labels.split("|").sort((a,b)=>b.length-a.length).join("|")})(?=\\s|:|$)[: ]*`,"i")] as const)
-export function candidatesFromLines(lines:{page:number;text:string;ocrConfidence?:number}[]){
+export function candidatesFromLines(lines:{page:number;text:string}[]){
   const result:Record<string,Evidence[]>={}
-  for(const {page,text,ocrConfidence} of lines){
+  for(const {page,text} of lines){
     const row=text.trim().replace(/\s+/g," ").replace(/^[•*]\s*/,"")
     for(const [name,pattern] of patterns){
       const match=pattern.exec(row)
@@ -34,8 +33,7 @@ export function candidatesFromLines(lines:{page:number;text:string;ocrConfidence
         if(/\bloss\b|\bused in\b/i.test(match[0])&&value>0)value=-value
         if(!Number.isFinite(value))continue
         const list=result[name]??=[]
-        const excerpt=ocrConfidence===undefined?row.slice(0,220):`[OCR confidence ${Math.round(ocrConfidence)}%] ${row.slice(0,190)}`
-        if(list.length<24&&!list.some(v=>v.page===page&&v.excerpt===excerpt&&v.value===value))list.push({page,value,excerpt})
+        if(list.length<24&&!list.some(v=>v.page===page&&v.excerpt===row&&v.value===value))list.push({page,value,excerpt:row.slice(0,220)})
       }
       break
     }
@@ -68,10 +66,9 @@ export async function openLocalPdf(file:File){
 
 export async function extractReport(file:File,progress:(done:number,total:number)=>void){
   const task=await openLocalPdf(file)
-  let ocrWorker:Awaited<ReturnType<typeof createEnglishOcrWorker>>|undefined
   try{
     const doc=await task.promise
-    const lines:{page:number;text:string;ocrConfidence?:number}[]=[]
+    const lines:{page:number;text:string}[]=[]
     for(let pageNo=1;pageNo<=doc.numPages;pageNo++){
       const page=await doc.getPage(pageNo), content=await page.getTextContent()
       const rows=new Map<number,{x:number;text:string}[]>()
@@ -82,25 +79,10 @@ export async function extractReport(file:File,progress:(done:number,total:number
         row.push({x:item.transform[4],text:item.str})
         rows.set(y,row)
       }
-      const pageLines=[...rows].sort(([a],[b])=>b-a).map(([,row])=>row.sort((a,b)=>a.x-b.x).map(item=>item.text).join(" ").trim()).filter(Boolean)
-      lines.push(...pageLines.map(text=>({page:pageNo,text})))
-      if(pageLines.join(" ").replace(/\s/g,"").length<35){
-        if(!ocrWorker)ocrWorker=await createEnglishOcrWorker()
-        const viewport=page.getViewport({scale:2})
-        const canvas=document.createElement("canvas")
-        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height)
-        const context=canvas.getContext("2d")
-        if(!context)throw new Error("Could not prepare this PDF page for OCR.")
-        await page.render({canvas,canvasContext:context,viewport}).promise
-        const recognized=await ocrWorker.recognize(canvas)
-        const confidence=recognized.data.confidence
-        const ocrLines=recognized.data.text.split(/\r?\n/).map((text:string)=>text.trim()).filter(Boolean)
-        lines.push(...ocrLines.map(text=>({page:pageNo,text,ocrConfidence:confidence})))
-        canvas.width=0;canvas.height=0
-      }
+      for(const [,row] of [...rows].sort(([a],[b])=>b-a))lines.push({page:pageNo,text:row.sort((a,b)=>a.x-b.x).map(item=>item.text).join(" ")})
       page.cleanup()
       progress(pageNo,doc.numPages)
     }
     return candidatesFromLines(lines)
-  }finally{await ocrWorker?.terminate().catch(()=>undefined);await task.destroy()}
+  }finally{await task.destroy()}
 }
