@@ -8,7 +8,6 @@ import { badge,button,card,Field,input,Section,Table,td } from "./research-ui"
 type Props={research:Research;onChange:(research:Research)=>void}
 const metrics:AlertMetric[]=["Market Price","Revenue","Net Profit","Operating Cash Flow","Net Profit Margin"]
 function latestYear(company:Company){return [...company.reports].filter(r=>r.stage===6&&!r.preview&&r.figures).map(r=>Number(r.year)).filter(Number.isFinite).sort((a,b)=>b-a)[0]}
-function metricValue(company:Company,metric:AlertMetric){if(metric==="Market Price")return marketSummary(company.marketData??[])?.latest.close;const year=latestYear(company);if(year===undefined)return undefined;const f=financials(company,year);if(metric==="Net Profit Margin"){const revenue=f?.Revenue,profit=f?.["Net Profit"];return revenue!==undefined&&revenue!==0&&profit!==undefined?profit/revenue*100:undefined}return f?.[metric]}
 export function WatchlistWorkspace({research,onChange}:Props){
  const watchlist=research.watchlist??[],rules=research.alertRules??[],events=research.alertEvents??[]
  const [companyId,setCompanyId]=useState(""),[ruleCompanyId,setRuleCompanyId]=useState(""),[metric,setMetric]=useState<AlertMetric>("Market Price"),[condition,setCondition]=useState<AlertCondition>("above"),[threshold,setThreshold]=useState(""),[notice,setNotice]=useState("")
