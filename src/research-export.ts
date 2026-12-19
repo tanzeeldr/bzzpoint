@@ -116,7 +116,8 @@ export function serializeProjectJson(project: ExportProject, companies: ExportCo
       updated: project.updated,
       notes: project.notes,
       thesis: project.thesis,
-      conclusions: project.conclusions ?? [],\n      valuationAssumptions: project.valuations ?? {},
+      conclusions: project.conclusions ?? [],
+      valuationAssumptions: project.valuations ?? {},
     },
     companies: selected,
     dataPolicy: {
