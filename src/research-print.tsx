@@ -1,7 +1,7 @@
 import type { Company,Project } from "./research-data"
 import { fmt } from "./research-data"
 import { marketSummary } from "./market-data"
-import { button,card } from "./research-ui"
+import { button } from "./research-ui"
 type Props={project:Project;companies:Company[]}
 export function ResearchPrintReport({project,companies}:Props){
  const verified=companies.map(company=>({company,reports:company.reports.filter(r=>r.stage===6&&!r.preview&&!!r.figures&&Object.keys(r.figures).length>0).sort((a,b)=>Number(b.year)-Number(a.year))})).filter(x=>x.reports.length>0)
