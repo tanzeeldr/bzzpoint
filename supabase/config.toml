@@ -1,2 +1,5 @@
 [functions.calculate-financials]
 verify_jwt = false
+
+[functions.openfigi-mapping]
+verify_jwt = false
