@@ -42,3 +42,10 @@ The project overview now offers CSV and JSON exports without requiring a paid pr
 - Exports retain each company's original currency and accounting basis. No currency conversion, fiscal normalization or inferred data is applied.
 
 **Boundary:** This is a browser-generated, user-initiated export. The database export-job table, background workers, signed download URLs, XLSX/PDF generation, export audit trail and expiry cleanup remain outstanding. The UI must not imply those server-side services are active.
+
+
+## Phase 7 — note revision history (client workspace increment)
+
+Research Notes now support explicit, user-created content snapshots. Each snapshot preserves the note title, body and tags; restoring an earlier snapshot appends a new revision rather than rewriting prior snapshots. Duplicate snapshots of unchanged content are suppressed. Company, metric and document links remain attached to the live note.
+
+**Persistence boundary:** These revisions are stored inside the existing per-user workspace snapshot and therefore follow that snapshot's current local/cloud persistence behavior. They are not yet written to the normalized `research_note_revisions` table, and this client-side history is not a tamper-proof audit log. Trusted normalized note CRUD, server-generated revisions and cross-device database synchronization remain outstanding.
