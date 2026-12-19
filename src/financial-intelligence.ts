@@ -44,7 +44,7 @@ export const financialRatios: RatioDefinition[] = [
   { code: "free_cash_flow", name: "Free Cash Flow", group: "Cash Flow", inputs: ["Operating Cash Flow", "Capital Expenditure"], unit: "m", expression: "Operating cash flow − absolute capital expenditure", interpretation: "Operating cash remaining after capital expenditure.", calculate: (ocf, capex) => ocf - Math.abs(capex) },
 ]
 
-export type RatioCalculationDefinition = Pick<RatioDefinition, "name" | "inputs" | "unit" | "expression" | "calculate"> & Partial<Pick<RatioDefinition, "code">>
+export type RatioCalculationDefinition = Pick<RatioDefinition, "name" | "inputs" | "unit" | "expression" | "interpretation" | "calculate"> & Partial<Pick<RatioDefinition, "code">>
 
 export function calculateRatio(definition: RatioCalculationDefinition, figures?: Record<string, number>): CalculationResult {
   const missingInputs = definition.inputs.filter(key => figures?.[key] === undefined || !Number.isFinite(figures[key]))
