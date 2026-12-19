@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { calculateGrowth, calculateRatio, comparisonCompatibility } from "./financial-intelligence"
+import { calculateGrowth, calculateRatio, comparisonCompatibility, commonPeriodKeys } from "./financial-intelligence"
 import { analysisYears, approved, financials, fmt, hasPreview, ratioValue, ratios, statementGroups } from "./research-data"
 import type { Company } from "./research-data"
 import { badge, button, Dialog, Empty, Field, Icon, input, Plot, primary, Section, Table, Tabs, td } from "./research-ui"
@@ -69,7 +69,9 @@ export function HistoryAnalysis({companies,compare=false,values,source}:{compani
   const [period,setPeriod]=useState(5)
   const [selected,setSelected]=useState(companies.slice(0,3).map(c=>c.id))
   const active=companies.filter(c=>!compare||selected.includes(c.id))
-  const years=analysisYears(active).slice(-period)
+  const availableYears=analysisYears(active)
+  const sharedYears=compare?commonPeriodKeys(Object.fromEntries(active.map(c=>[c.id,analysisYears([c]).filter(year=>values(c,year)!==undefined).map(String)]))).map(Number):availableYears
+  const years=(compare?sharedYears:availableYears).slice(-period)
   const unit=metricUnit(metric)
   const commonYear=years.filter(year=>active.every(c=>values(c,year)!==undefined)).at(-1)
   const compatibility=comparisonCompatibility(active.map(c=>({currency:c.currency,basis:c.basis,period:compare?String(commonYear??"no-common-year"):"trend",example:c.example})))
