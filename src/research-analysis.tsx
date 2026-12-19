@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { calculateGrowth, calculateRatio } from "./financial-intelligence"
 import { analysisYears, approved, financials, fmt, hasPreview, ratioValue, ratios, statementGroups } from "./research-data"
 import type { Company } from "./research-data"
 import { badge, button, Dialog, Empty, Field, Icon, input, Plot, primary, Section, Table, Tabs, td } from "./research-ui"
@@ -9,7 +10,7 @@ const metricOptions = ["Revenue", "Revenue Growth", "Operating Profit", "Cost of
 function metricValue(metric:string, company:Company, year:number, values:SourceProps["values"]) {
   const figures=values(company,year)
   if(metric==="Working Capital") return figures ? figures["Current Assets"]-figures["Current Liabilities"] : undefined
-  if(metric==="Revenue Growth") {const prior=values(company,year-1)?.Revenue;return prior && figures ? (figures.Revenue/prior-1)*100 : undefined}
+  if(metric==="Revenue Growth") {const prior=values(company,year-1)?.Revenue;return calculateGrowth(figures?.Revenue,prior).value}
   const ratio=ratios.find(r=>r.name===metric)
   return ratio ? ratioValue(ratio,figures) : figures?.[metric]
 }
@@ -48,6 +49,8 @@ export function RatioAnalysis({company,values,source,openReports}:{company:Compa
   const points=years.map(year=>ratioValue(current,values(company,year)))
   const available=points.filter((n):n is number=>n!==undefined)
   const latestIndex=points.reduce<number>((last,v,i)=>v===undefined?last:i,-1)
+  const latestYear=years[latestIndex]
+  const latestCalculation=latestYear===undefined?undefined:calculateRatio(current,values(company,latestYear))
   const avg=(window:number)=>latestIndex+1>=window&&points.slice(latestIndex-window+1,latestIndex+1).every(v=>v!==undefined)?points.slice(latestIndex-window+1,latestIndex+1).reduce<number>((sum,v)=>sum+v!,0)/window:undefined
   const stats=[["Latest",points[latestIndex]],["Previous year",points[latestIndex-1]],["5-year average",avg(5)],["10-year average",avg(10)],["Highest",available.length?Math.max(...available):undefined],["Lowest",available.length?Math.min(...available):undefined]] as const
   if(!years.length)return <Section title="Ratio Analysis"><Empty icon="ratio" title="No approved financial figures" description="Verify an annual report to calculate ratios from the available inputs." action={<button className={primary} onClick={openReports}>Go to reports <Icon name="arrow" size={16}/></button>}/></Section>
@@ -56,7 +59,7 @@ export function RatioAnalysis({company,values,source,openReports}:{company:Compa
     <div className="my-4 max-w-md"><Field label="Financial ratio"><select className={input} value={name} onChange={e=>setName(e.target.value)}>{ratios.filter(r=>r.group===group).map(r=><option key={r.name}>{r.name}</option>)}</select></Field></div>
     <dl className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">{stats.map(([label,value])=><div key={label} className="rounded-lg border border-line bg-canvas p-3"><dt className="text-sm text-muted">{label}</dt><dd className="mt-1 text-lg font-bold">{fmt(value,current.unit)}</dd></div>)}</dl>
     <Plot years={years.slice(-10)} series={[{label:name,values:points.slice(-10)}]} unit={current.unit} yLabel={current.unit==="m"?`${company.currency} millions`:current.unit==="%"?"Percentage (%)":`Ratio (${current.unit})`}/>
-    <div className="mt-4 grid gap-4 lg:grid-cols-2"><div><h3 className="font-bold">Formula & interpretation</h3><p className="mt-2 text-sm font-semibold text-brand">{current.expression}</p><p className="mt-2 text-sm text-muted">{current.interpretation} Averages require a complete observation window.</p></div><div><h3 className="font-bold">Source inputs {years.length?`· FY ${years[latestIndex]??years.at(-1)}`:""}</h3><ul className="mt-1 text-sm">{current.inputs.map(k=>{const year=years[latestIndex]??years.at(-1),v=year===undefined?undefined:values(company,year)?.[k];return <li key={k} className="flex items-center justify-between gap-2 border-b border-line"><span>{k}</span>{year===undefined||v===undefined?<span className="py-2 text-muted">—</span>:<button className="min-h-11 text-right font-semibold text-brand hover:underline" onClick={()=>source({name:k,year,value:v,company})}>{fmt(v)}m</button>}</li>})}</ul></div></div>
+    <div className="mt-4 grid gap-4 lg:grid-cols-2"><div><h3 className="font-bold">Formula & interpretation</h3><p className="mt-2 text-sm font-semibold text-brand">{current.expression}</p><p className="mt-2 text-sm text-muted">{current.interpretation} Averages require a complete observation window.</p>{latestCalculation&&latestCalculation.status!=="calculated"&&<p role="status" className="mt-2 rounded-lg bg-tint p-3 text-sm text-muted">{latestCalculation.explanation}</p>}</div><div><h3 className="font-bold">Source inputs {years.length?`· FY ${years[latestIndex]??years.at(-1)}`:""}</h3><ul className="mt-1 text-sm">{current.inputs.map(k=>{const year=years[latestIndex]??years.at(-1),v=year===undefined?undefined:values(company,year)?.[k];return <li key={k} className="flex items-center justify-between gap-2 border-b border-line"><span>{k}</span>{year===undefined||v===undefined?<span className="py-2 text-muted">—</span>:<button className="min-h-11 text-right font-semibold text-brand hover:underline" onClick={()=>source({name:k,year,value:v,company})}>{fmt(v)}m</button>}</li>})}</ul></div></div>
   </Section>
 }
 

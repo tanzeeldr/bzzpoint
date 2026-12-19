@@ -1,3 +1,5 @@
+import { calculateRatio } from "./financial-intelligence"
+
 export type Evidence = { value: number; page?: number; excerpt?: string }
 export type ReviewMetrics = { seconds:number; suggested:number; corrected:number; sourced:number }
 export type DatasetVersion = { id:string; versionNumber:number; approvedAt:string; approvalMethod:"manual"|"automatic"; policyVersion:string; validation:{policyVersion:string;checkedAt:string;passed:boolean;blockingCount:number;warningCount:number;infoCount:number;findings:{code:string;severity:"blocking"|"warning"|"info";title:string;message:string;metric?:string}[]}; figures:Record<string,Evidence> }
@@ -135,9 +137,7 @@ export const ratios = [
   ratio("Cash Flow", "Free Cash Flow", ["Operating Cash Flow", "Capital Expenditure"], "m", "Shows operating cash after capital expenditure.", (a, b) => a-Math.abs(b), "Operating cash flow − capital expenditure"),
 ]
 export function ratioValue(item: Ratio, figures?: Record<string, number>) {
-  if (!figures) return undefined
-  const value = item.calculate(...item.inputs.map(input => figures[input]))
-  return Number.isFinite(value) ? value : undefined
+  return calculateRatio(item, figures).value
 }
 export const fmt = (value?: number, unit = "") => value === undefined || !Number.isFinite(value) ? "—" : `${new Intl.NumberFormat("en-PK", { maximumFractionDigits: unit ? 3 : 6 }).format(value)}${unit}`
 export function reportingPeriod(companies: Company[]) {

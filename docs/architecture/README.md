@@ -68,3 +68,8 @@ BizPoint's long-term product scope is a multi-asset investment research platform
 ## Phase 5 — Data Validation and Governance
 
 See [Phase 5 data validation and governance](./phase-5-data-validation-governance.md) for the deterministic Companies validation policy, duplicate/restatement handling, immutable workspace dataset snapshots and Supabase migration application confirmed; behavioral database acceptance checks remain to be completed.
+
+
+## Phase 6 — Financial Intelligence Engine
+
+See [Phase 6 financial intelligence](./phase-6-financial-intelligence.md) for the initial typed calculation engine, ratio status handling, growth/CAGR helpers, comparison compatibility and deferred analytics integration.
