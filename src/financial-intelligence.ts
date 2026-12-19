@@ -44,10 +44,12 @@ export const financialRatios: RatioDefinition[] = [
   { code: "free_cash_flow", name: "Free Cash Flow", group: "Cash Flow", inputs: ["Operating Cash Flow", "Capital Expenditure"], unit: "m", expression: "Operating cash flow − absolute capital expenditure", interpretation: "Operating cash remaining after capital expenditure.", calculate: (ocf, capex) => ocf - Math.abs(capex) },
 ]
 
-export function calculateRatio(definition: RatioDefinition, figures?: Record<string, number>): CalculationResult {
+export type RatioCalculationDefinition = Pick<RatioDefinition, "name" | "inputs" | "unit" | "expression" | "calculate"> & Partial<Pick<RatioDefinition, "code">>
+
+export function calculateRatio(definition: RatioCalculationDefinition, figures?: Record<string, number>): CalculationResult {
   const missingInputs = definition.inputs.filter(key => figures?.[key] === undefined || !Number.isFinite(figures[key]))
   const inputs = Object.fromEntries(definition.inputs.filter(key => figures?.[key] !== undefined && Number.isFinite(figures[key])).map(key => [key, figures![key]]))
-  const base = { code: definition.code, name: definition.name, unit: definition.unit, expression: definition.expression, inputs, missingInputs }
+  const base = { code: definition.code ?? definition.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""), name: definition.name, unit: definition.unit, expression: definition.expression, inputs, missingInputs }
   if (!figures || missingInputs.length) return { ...base, status: "missing_inputs", explanation: `Missing or invalid inputs: ${missingInputs.join(", ")}.` }
   const denominator = definition.code === "quick_ratio" ? figures["Current Liabilities"] : definition.code === "roic" ? figures.Debt + figures.Equity - figures.Cash : definition.inputs.length > 1 && definition.code !== "free_cash_flow" ? figures[definition.inputs.at(-1)!] : undefined
   if (denominator === 0) return { ...base, status: "zero_denominator", explanation: "The denominator is zero; this metric is not mathematically defined." }
