@@ -1,10 +1,14 @@
 {
-  "description": "A modern, premium dashboard that helps users monitor key metrics, explore insights, and manage their work through a polished, intuitive interface.",
+  "description": "BizPoint is a financial disclosure research workspace for organizing company reports, reviewing financial data, and developing investment research.",
   "robots": {
     "index": false
   },
   "accessibility": {
     "addBypassLinks": false,
     "ignoreReducedMotion": false
+  },
+  "title": "BizPoint | Financial Disclosure Research",
+  "icons": {
+    "icon": "/favicon.svg?v=2"
   }
 }
