@@ -1,41 +1,44 @@
 # Phase 4 — Document Processing, OCR and Evidence Extraction
 
-## Scope
-Convert uploaded annual reports into traceable page evidence and reviewable financial candidates. AI output is candidate generation only; it never approves a dataset.
+## Status
+**Phase 4 is considered complete for the current development milestone (December 2026).** This is a scoped milestone close, not a claim that the full production extraction pipeline is finished. Remaining server-side and live-document acceptance work is explicitly deferred to a later hardening milestone.
 
-## Verified database foundation
-The migration was checked against the Phase 2 and Phase 3 schema:
-- `companies.owner_contributor_id` and `current_contributor_id()` are introduced in Phase 3.
-- `documents.uploaded_by`, report/job/page/candidate/dataset/figure foreign keys and the metric dictionary columns match the existing schema.
-- Index creation uses `IF NOT EXISTS` where Phase 2 already created equivalent indexes.
-- Authenticated read policies are scoped through the owning company. No browser write policies are added for extraction or dataset records.
+## Delivered foundation
+- Phase 4 database/security migration is merged in PR #4.
+- Owner-scoped read access and indexes are defined for report, document, extraction job, page, candidate, dataset and financial figure records.
+- Canonical financial metric definitions are seeded.
+- Browser PDF processing uses PDF.js for native text extraction.
+- Tesseract.js 7 provides a free English OCR fallback for pages with insufficient selectable text.
+- OCR is loaded only when needed; PDF page rendering and recognition happen locally in the browser.
+- OCR candidate excerpts retain page references and include the OCR engine's page-level confidence.
+- Extracted values remain suggestions; human review is required before dataset approval.
+- OCR cost, privacy model and limitations are documented in free-browser-ocr.md.
 
-## Processing contract
-1. Register report/document metadata and an idempotent extraction job.
-2. Verify private upload, size, PDF signature and checksum server-side.
-3. Classify pages and prefer native PDF text when reliable.
-4. OCR image-only pages; preserve page boundaries and layout.
-5. Persist page text, checksum, extraction method and page type.
-6. Generate candidates with metric, raw label/value, normalized value, currency, scale, period, page and exact excerpt.
-7. Run deterministic evidence, numeric, period, currency and reporting-basis checks.
-8. Route uncertain cases to human review.
-9. Persist evidence before requesting source PDF deletion.
-10. Verify deletion and expose cleanup exceptions.
+## Deferred work — not delivered in this milestone
+1. Trusted server-side extraction worker and server-side PDF signature/size/checksum verification.
+2. Normalized persistence of documents, company_reports, extraction_jobs, page evidence and candidates from the application.
+3. Server-side job locking, retries, idempotency and observable cleanup orchestration.
+4. Live end-to-end acceptance tests using native-text and scanned annual reports, including cross-account isolation and verified source-PDF deletion.
+5. More robust table/layout reconstruction and optional AI-assisted candidate interpretation.
+6. Additional OCR languages beyond English.
 
-## Provider and cost policy
-Native text extraction is the first path. OCR and AI are provider adapters, with usage, latency, model version and sanitized errors recorded in `processing_usage`. No paid provider is silently enabled. Production OCR/AI requires an explicitly configured provider and server-side secrets; never put provider keys in Vite/browser variables. A free-tier provider is not assumed to be permanently free.
+No service-role key or paid OCR/AI provider is required for the current browser OCR implementation. A service-role key must remain server-only if a future trusted worker is introduced.
 
-## Current implementation boundary
-This PR is a database/security foundation, not the extraction worker. The current application still parses PDFs locally in the browser and does not yet persist normalized `documents`, `company_reports`, `extraction_jobs`, page evidence or candidates through a trusted server. No server-side OCR/AI provider is configured. Do not apply this migration or mark Phase 4 complete until the worker/runtime, integration, and migration checks are implemented and tested.
+## Current processing path
+1. PDF.js extracts selectable native text page by page.
+2. Pages with fewer than 35 non-whitespace native-text characters are rendered locally at 2× scale.
+3. Tesseract.js recognizes English text in the browser.
+4. Native and OCR text pass through the conservative financial-label matcher.
+5. Candidates preserve page references and OCR confidence context where applicable.
+6. The existing user verification step remains the approval boundary.
 
-## Acceptance tests
-- Native-text PDF creates page-level text evidence.
-- Scanned PDF is routed to OCR or an explicit unsupported/review state; it is never silently treated as successfully extracted.
-- Comparative periods, scale, currency and consolidated/standalone basis are represented.
-- Every candidate has a valid page and evidence excerpt.
-- AI candidates without evidence cannot pass validation.
-- Duplicate requests do not duplicate jobs or page evidence.
-- Failed jobs expose safe retry diagnostics.
-- User A cannot read User B's report, job, pages, candidates or figures.
-- Source PDF deletion occurs only after evidence verification and is independently confirmed.
-- Cleanup failure remains visible and retryable.
+## Known limitations
+- OCR is English-only in this milestone.
+- Tesseract recognizes text; it does not reliably reconstruct financial table structure.
+- Page-level confidence is not a guarantee that an individual number is correct.
+- Rotated, low-quality, multi-column and dense financial statements may need manual correction.
+- OCR assets and language data are fetched from public CDNs on first use; a network connection is needed for first load.
+- Browser processing requires the report view to remain open until extraction finishes.
+
+## Future phase gate
+Before representing the full extraction pipeline as production-ready, complete the deferred worker, normalized persistence, security and cleanup tests above. This milestone close does not waive those requirements.
