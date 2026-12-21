@@ -40,7 +40,8 @@ export function Select({ value, onChange, options, className = "", placeholder =
       else if (event.key === "ArrowUp") setActive(index => Math.max(0, index - 1))
       else if (enabledOptions[active]) choose(enabledOptions[active])
     } else if (event.key === "Home" && open) { event.preventDefault(); setActive(0) }
-    else if (event.key === "End" && open) { event.preventDefault(); setActive(enabledOptions.length - 1) }\n    else if (open && event.key.length === 1 && /[a-z0-9 ]/i.test(event.key)) { const next = enabledOptions.findIndex(option => option.label.toLowerCase().startsWith(event.key.toLowerCase())); if (next >= 0) setActive(next) }
+    else if (event.key === "End" && open) { event.preventDefault(); setActive(enabledOptions.length - 1) }
+    else if (open && event.key.length === 1 && /[a-z0-9 ]/i.test(event.key)) { const next = enabledOptions.findIndex(option => option.label.toLowerCase().startsWith(event.key.toLowerCase())); if (next >= 0) setActive(next) }
   }
   return <div ref={root} className="relative min-w-0">
     {name && <input type="hidden" name={name} value={String(value)} />}
