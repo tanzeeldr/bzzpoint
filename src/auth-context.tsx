@@ -23,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<{ files: File[]; resume: (files: File[]) => void } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [confirmationMessage, setConfirmationMessage] = useState("")
   const [workspaceReady, setWorkspaceReady] = useState(false)
   const processingPending = useRef(false)
   useEffect(() => { getSession().then(async active => { setSession(active); if (active) await cleanupExpiredTemporaryReports(active).catch(reason => console.warn("Temporary PDF cleanup deferred:", reason)) }).finally(() => setLoading(false)) }, [])
@@ -47,10 +48,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setBusy(true); setError("")
     const data = new FormData(event.currentTarget)
     try {
-      const next = mode === "signup"
-        ? await signUp({ fullName: String(data.get("fullName") ?? ""), email: String(data.get("email") ?? ""), password: String(data.get("password") ?? ""), countryCode: String(data.get("countryCode") ?? "") })
-        : await signIn(String(data.get("email") ?? ""), String(data.get("password") ?? ""))
-      setWorkspaceReady(false); setSession(next); setAuthOpen(false)
+      if (mode === "signup") {
+        const result = await signUp({ fullName: String(data.get("fullName") ?? ""), email: String(data.get("email") ?? ""), password: String(data.get("password") ?? ""), countryCode: String(data.get("countryCode") ?? "") })
+        if (result.confirmationRequired || !result.session) {
+          setConfirmationMessage("Your account has been created. Check your inbox for the verification link, then sign in here to continue. Keep this tab open if you have selected PDF reports.")
+          setMode("signin")
+          return
+        }
+        setWorkspaceReady(false); setSession(result.session); setAuthOpen(false)
+      } else {
+        const next = await signIn(String(data.get("email") ?? ""), String(data.get("password") ?? ""))
+        setWorkspaceReady(false); setSession(next); setAuthOpen(false)
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to authenticate.")
     } finally { setBusy(false) }
@@ -60,7 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     {authOpen && <div role="presentation" className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-[#160f20]/70 p-4">
       <section role="dialog" aria-modal="true" aria-labelledby="auth-title" className="w-full max-w-md rounded-2xl border border-line bg-white p-6 shadow-2xl">
         <div className="mb-4 flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.14em] text-brand">BizPoint account</p><h2 id="auth-title" className="mt-1 text-xl font-bold">{mode === "signup" ? "Create your research account" : "Sign in to BizPoint"}</h2><p className="mt-1 text-sm text-muted">{pending?.files.length ?? 0} PDF report(s) will be kept ready while you complete this step.</p></div><button type="button" className="min-h-10 px-2 text-muted" onClick={() => value.closeAuth()} aria-label="Close">✕</button></div>
-        <div className="mb-4 flex gap-2"><button type="button" className={`rounded-lg px-3 py-2 text-sm font-semibold ${mode === "signup" ? "bg-tint text-brand-deep" : "bg-canvas text-muted"}`} onClick={() => { setMode("signup"); setError("") }}>Create account</button><button type="button" className={`rounded-lg px-3 py-2 text-sm font-semibold ${mode === "signin" ? "bg-tint text-brand-deep" : "bg-canvas text-muted"}`} onClick={() => { setMode("signin"); setError("") }}>Sign in</button></div>
+        <div className="mb-4 flex gap-2"><button type="button" className={`rounded-lg px-3 py-2 text-sm font-semibold ${mode === "signup" ? "bg-tint text-brand-deep" : "bg-canvas text-muted"}`} onClick={() => { setMode("signup"); setError(""); setConfirmationMessage("") }}>Create account</button><button type="button" className={`rounded-lg px-3 py-2 text-sm font-semibold ${mode === "signin" ? "bg-tint text-brand-deep" : "bg-canvas text-muted"}`} onClick={() => { setMode("signin"); setError(""); setConfirmationMessage("") }}>Sign in</button></div>
+        {confirmationMessage && <p role="status" className="mb-3 rounded-lg border border-[#d8c9f2] bg-[#f7f3ff] p-3 text-sm text-brand-deep">{confirmationMessage}</p>}
         <form className="grid gap-3" onSubmit={submit}>
           {mode === "signup" && <><label className="grid gap-1 text-sm font-semibold">Full name<input required name="fullName" autoComplete="name" className="min-h-11 rounded-lg border border-line px-3 font-normal"/></label><label className="grid gap-1 text-sm font-semibold">Country<select required name="countryCode" defaultValue="PK" className="min-h-11 rounded-lg border border-line px-3 font-normal"><option value="PK">Pakistan</option><option value="AE">United Arab Emirates</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="SA">Saudi Arabia</option><option value="QA">Qatar</option></select></label></>}
           <label className="grid gap-1 text-sm font-semibold">Email<input required type="email" name="email" autoComplete="email" className="min-h-11 rounded-lg border border-line px-3 font-normal"/></label>
