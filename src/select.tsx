@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react"
-import type { KeyboardEvent } from "react"
+import type { KeyboardEvent as ReactKeyboardEvent } from "react"
 
 export type SelectOption = { value: string; label: string }
 type SelectProps = {
@@ -31,7 +31,7 @@ export function Select({ value, onChange, options, className = "", placeholder =
     return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeEscape) }
   }, [open])
   function choose(option: SelectOption) { onChange(option.value); setOpen(false); trigger.current?.focus() }
-  function handleKey(event: KeyboardEvent<HTMLButtonElement>) {
+  function handleKey(event: ReactKeyboardEvent<HTMLButtonElement>) {
     if (disabled) return
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
       event.preventDefault()
