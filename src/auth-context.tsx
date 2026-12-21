@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react"
 import { getSession, signIn, signOut, signUp } from "./supabase-auth"
 import { cleanupExpiredTemporaryReports, cleanupTemporaryReports, uploadAndResume } from "./supabase-workspace"
 import type { SupabaseSession } from "./supabase-auth"
+import { Select } from "./select"
 
 type AuthContextValue = {
   session: SupabaseSession | null
