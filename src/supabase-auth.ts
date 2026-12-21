@@ -62,15 +62,19 @@ function toSession(result: AuthResponse): SupabaseSession {
   }
 }
 
-export async function signUp(input: { fullName: string; email: string; password: string; countryCode: string }) {
+export async function signUp(input: { fullName: string; email: string; password: string; countryCode: string }): Promise<{ session: SupabaseSession | null; confirmationRequired: boolean }> {
   const result = await authRequest("signup", {
     email: input.email.trim(),
     password: input.password,
     data: { full_name: input.fullName.trim(), country_code: input.countryCode.toUpperCase() },
   })
+  if (!result.access_token || !result.refresh_token) {
+    if (!result.user) throw new Error("Supabase did not return an account. Please try again.")
+    return { session: null, confirmationRequired: true }
+  }
   const session = toSession(result)
   saveSession(session)
-  return session
+  return { session, confirmationRequired: false }
 }
 
 export async function signIn(email: string, password: string) {
