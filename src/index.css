@@ -54,49 +54,61 @@
   }
 }
 
-/* Shared BizPoint dropdown treatment. Keep native select behavior and keyboard accessibility. */
+/* Shared BizPoint select controls. Native menus remain keyboard- and OS-accessible;
+   the closed control is styled to match the BizPoint input system. */
 @layer base {
   select {
     appearance: none;
     -webkit-appearance: none;
-    padding-right: 2.75rem !important;
+    min-height: 2.75rem;
+    padding: 0.625rem 2.75rem 0.625rem 0.875rem !important;
+    border: 1px solid #cfc5dc;
+    border-radius: 0.625rem;
     background-color: #fff;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23635b72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23635b72' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 0.9rem center;
-    background-size: 1rem;
+    background-position: right 0.85rem center;
+    background-size: 1.125rem;
+    color: #211a30;
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    box-shadow: 0 1px 2px rgb(33 26 48 / 4%);
     transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
   }
 
-  select:hover:not(:disabled) {
+  select:hover:not(:disabled):not(:focus) {
     border-color: #a995c8;
+    background-color: #fdfcff;
   }
 
   select:focus,
   select:focus-visible {
     border-color: #6940d0 !important;
-    outline: 2px solid rgb(105 64 208 / 18%) !important;
-    outline-offset: 1px;
-    box-shadow: 0 0 0 3px rgb(105 64 208 / 9%);
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgb(105 64 208 / 13%), 0 1px 2px rgb(33 26 48 / 4%);
   }
 
   select:disabled {
     cursor: not-allowed;
+    border-color: #eae5f1;
     background-color: #f7f5fa;
     color: #8a8295;
+    opacity: 1;
   }
 
   select option {
     background: #fff;
     color: #211a30;
+    font: inherit;
   }
 
   select option:checked {
     background: #eee8ff;
     color: #5226ab;
+    font-weight: 600;
   }
 }
-
 @media print {
   @page { size: A4 portrait; margin: 14mm; }
   body { background: #fff !important; color: #111 !important; }
